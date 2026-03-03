@@ -135,7 +135,7 @@ class AppShell extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
-        final wide = c.maxWidth >= 900;
+        final wide = c.maxWidth >= 1024;
 
         if (!wide) {
           return Scaffold(
@@ -214,47 +214,58 @@ class AppShell extends StatelessWidget {
           );
         }
 
-
-        final compact = c.maxWidth < 1100;
+        final compact = c.maxWidth < 1220;
+        final sideNavWidth = compact ? 84.0 : AppSpacing.navWidth;
 
         return Scaffold(
           backgroundColor: const Color(0xFFD1E4E8),
           body: SafeArea(
-            child: Row(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(left: AppSpacing.pagePadding),
-                  child: SideNav(
-                    compact: compact,
-                    selected: sideSelected,
-                    userName: userName,
-                    onTap: (item) => _handleSideNavTap(context, item),
-                    fillHeight: true,
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppSpacing.maxContentWidth,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pagePadding),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: sideNavWidth,
+                        child: SideNav(
+                          compact: compact,
+                          selected: sideSelected,
+                          userName: userName,
+                          onTap: (item) => _handleSideNavTap(context, item),
+                          fillHeight: true,
 
-                    statsExpanded: statsExpanded,
-                    statsTab: statsTab,
-                    onStatsExpandedChanged: onStatsExpandedChanged,
-                    onStatsTabTap: (t) {
-                      final routeName = ModalRoute.of(context)?.settings.name;
-                      final isOnStats = routeName == '/stats';
+                          statsExpanded: statsExpanded,
+                          statsTab: statsTab,
+                          onStatsExpandedChanged: onStatsExpandedChanged,
+                          onStatsTabTap: (t) {
+                            final routeName = ModalRoute.of(context)?.settings.name;
+                            final isOnStats = routeName == '/stats';
 
-                      if (isOnStats) {
-                        onStatsTabTap(t);
-                        return;
-                      }
+                            if (isOnStats) {
+                              onStatsTabTap(t);
+                              return;
+                            }
 
-                      Navigator.pushNamedAndRemoveUntil(
-                        context,
-                        '/stats',
-                            (r) => false,
-                        arguments: t,
-                      );
-                    },
+                            Navigator.pushNamedAndRemoveUntil(
+                              context,
+                              '/stats',
+                                  (r) => false,
+                              arguments: t,
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(child: wideBody),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 16),
-                Expanded(child: wideBody),
-              ],
+              ),
             ),
           ),
         );

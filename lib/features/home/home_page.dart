@@ -65,25 +65,45 @@ class _HomePageState extends State<HomePage> {
   Widget _buildWideBody(String userName) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.pagePadding),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            flex: 7,
-            child: Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.cardTopGap),
-              child: _calendarCard(),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.gap),
-          Expanded(
-            flex: 5,
-            child: Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.cardTopGap),
-              child: _rightColumn(userName),
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final useSingleColumn = constraints.maxWidth < 900;
+
+          if (useSingleColumn) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.cardTopGap),
+                  child: _calendarCard(),
+                ),
+                const SizedBox(height: 12),
+                _rightColumn(userName),
+              ],
+            );
+          }
+
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 7,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.cardTopGap),
+                  child: _calendarCard(),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.gap),
+              Expanded(
+                flex: 5,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.cardTopGap),
+                  child: _rightColumn(userName),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
