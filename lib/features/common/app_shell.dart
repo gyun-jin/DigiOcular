@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../core/auth/auth_state.dart';
 import '../../theme/app_spacing.dart';
@@ -135,9 +136,14 @@ class AppShell extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
-        final wide = c.maxWidth >= 1024;
+        const designWidth = 1440.0;
+        const designHeight = 1024.0;
+        const sidePanelWidth = 200.0;
+        const panelGap = 16.0;
 
-        if (!wide) {
+        final useDesktopShell = kIsWeb || c.maxWidth >= 1024;
+
+        if (!useDesktopShell) {
           return Scaffold(
             backgroundColor: const Color(0xFFD1E4E8),
 
@@ -213,56 +219,64 @@ class AppShell extends StatelessWidget {
             ),
           );
         }
-
-        final compact = c.maxWidth < 1220;
-        final sideNavWidth = compact ? 84.0 : AppSpacing.navWidth;
-
         return Scaffold(
           backgroundColor: const Color(0xFFD1E4E8),
           body: SafeArea(
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: AppSpacing.maxContentWidth,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pagePadding),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: sideNavWidth,
-                        child: SideNav(
-                          compact: compact,
-                          selected: sideSelected,
-                          userName: userName,
-                          onTap: (item) => _handleSideNavTap(context, item),
-                          fillHeight: true,
+            child: Center(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SizedBox(
+                  width: designWidth,
+                  child: SingleChildScrollView(
+                    child: SizedBox(
+                      width: designWidth,
+                      height: designHeight,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pagePadding),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: sidePanelWidth,
+                              height: designHeight,
+                              child: SingleChildScrollView(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(minHeight: designHeight),
+                                  child: SideNav(
+                                    compact: false,
+                                    selected: sideSelected,
+                                    userName: userName,
+                                    onTap: (item) => _handleSideNavTap(context, item),
+                                    fillHeight: false,
 
-                          statsExpanded: statsExpanded,
-                          statsTab: statsTab,
-                          onStatsExpandedChanged: onStatsExpandedChanged,
-                          onStatsTabTap: (t) {
-                            final routeName = ModalRoute.of(context)?.settings.name;
-                            final isOnStats = routeName == '/stats';
+                                    statsExpanded: statsExpanded,
+                                    statsTab: statsTab,
+                                    onStatsExpandedChanged: onStatsExpandedChanged,
+                                    onStatsTabTap: (t) {
+                                      final routeName = ModalRoute.of(context)?.settings.name;
+                                      final isOnStats = routeName == '/stats';
 
-                            if (isOnStats) {
-                              onStatsTabTap(t);
-                              return;
-                            }
+                                      if (isOnStats) {
+                                        onStatsTabTap(t);
+                                        return;
+                                      }
 
-                            Navigator.pushNamedAndRemoveUntil(
-                              context,
-                              '/stats',
-                                  (r) => false,
-                              arguments: t,
-                            );
-                          },
+                                      Navigator.pushNamedAndRemoveUntil(
+                                        context,
+                                        '/stats',
+                                        (r) => false,
+                                        arguments: t,
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: panelGap),
+                            Expanded(child: wideBody),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(child: wideBody),
-                    ],
+                    ),
                   ),
                 ),
               ),
