@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
+
 import '../../../theme/app_colors.dart';
 import '../../stats/stats_types.dart';
 
@@ -10,10 +11,10 @@ class SideNav extends StatelessWidget {
   final String userName;
   final void Function(NavItem item) onTap;
 
-  // 데스크탑(높이가 명확할 때)만 true로 사용
+  // 높이가 명확한 부모에서만 true로 사용
   final bool fillHeight;
 
-  // ✅ 통계 하위 탭 상태/콜백
+  // 통계 하위 메뉴 상태/콜백
   final bool statsExpanded;
   final StatsTab statsTab;
   final void Function(bool expanded) onStatsExpandedChanged;
@@ -26,8 +27,6 @@ class SideNav extends StatelessWidget {
     required this.userName,
     required this.onTap,
     this.fillHeight = false,
-
-    // ✅ 필수 인자 (StatsPage/HomePage에서 전달)
     required this.statsExpanded,
     required this.statsTab,
     required this.onStatsExpandedChanged,
@@ -78,7 +77,6 @@ class SideNav extends StatelessWidget {
                 onTap: () => onTap(NavItem.home),
               ),
 
-              // 통계(부모) + 펼침 버튼
               _NavTile(
                 compact: compact,
                 icon: Icons.insights_rounded,
@@ -87,17 +85,16 @@ class SideNav extends StatelessWidget {
                 trailing: compact
                     ? null
                     : Icon(
-                  statsExpanded ? Icons.expand_less : Icons.expand_more,
-                  size: 18,
-                  color: const Color(0xFF7A8B90),
-                ),
+                        statsExpanded ? Icons.expand_less : Icons.expand_more,
+                        size: 18,
+                        color: const Color(0xFF7A8B90),
+                      ),
                 onTap: () {
-                  // 펼침/접힘 토글
+                  // 통계 부모는 이동하지 않고 하위 메뉴만 펼침/접힘
                   onStatsExpandedChanged(!statsExpanded);
                 },
               ),
 
-              // 통계 하위 메뉴(전체/추적/도약)
               if (!compact && statsExpanded) ...[
                 const SizedBox(height: 4),
                 _SubNavTile(
@@ -176,7 +173,8 @@ class _NavTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
           ),
           child: Row(
-            mainAxisAlignment: compact ? MainAxisAlignment.center : MainAxisAlignment.start,
+            mainAxisAlignment:
+                compact ? MainAxisAlignment.center : MainAxisAlignment.start,
             children: [
               Icon(
                 icon,
@@ -189,7 +187,8 @@ class _NavTile extends StatelessWidget {
                     text,
                     style: TextStyle(
                       fontWeight: FontWeight.w900,
-                      color: active ? AppColors.primary : const Color(0xFF3C4A4F),
+                      color:
+                          active ? AppColors.primary : const Color(0xFF3C4A4F),
                     ),
                   ),
                 ),

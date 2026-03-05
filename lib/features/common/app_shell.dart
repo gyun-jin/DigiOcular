@@ -1,5 +1,5 @@
+﻿import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 
 import '../../core/auth/auth_state.dart';
 import '../../theme/app_spacing.dart';
@@ -8,7 +8,7 @@ import '../home/widgets/app_drawer.dart';
 import '../home/widgets/side_nav.dart';
 import '../stats/stats_types.dart';
 
-class AppShell extends StatelessWidget {
+class AppShell extends StatefulWidget {
   final String userName;
 
   final DrawerItem drawerSelected;
@@ -39,6 +39,21 @@ class AppShell extends StatelessWidget {
     required this.mobileBody,
     required this.wideBody,
   });
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  final ScrollController _verticalController = ScrollController();
+  final ScrollController _horizontalController = ScrollController();
+
+  @override
+  void dispose() {
+    _verticalController.dispose();
+    _horizontalController.dispose();
+    super.dispose();
+  }
 
   bool _isStatsChild(DrawerItem item) {
     return item == DrawerItem.statsAll ||
@@ -89,20 +104,20 @@ class AppShell extends StatelessWidget {
       final isOnStats = routeName == '/stats';
 
       if (isOnStats) {
-        onStatsTabTap(target);
+        widget.onStatsTabTap(target);
         return;
       }
 
       Navigator.pushNamedAndRemoveUntil(
         context,
         '/stats',
-            (r) => false,
+        (r) => false,
         arguments: target,
       );
       return;
     }
 
-    onDrawerTap(item);
+    widget.onDrawerTap(item);
   }
 
   void _handleSideNavTap(BuildContext context, NavItem item) {
@@ -129,7 +144,7 @@ class AppShell extends StatelessWidget {
       return;
     }
 
-    onSideNavTap(item);
+    widget.onSideNavTap(item);
   }
 
   @override
@@ -146,16 +161,14 @@ class AppShell extends StatelessWidget {
         if (!useDesktopShell) {
           return Scaffold(
             backgroundColor: const Color(0xFFD1E4E8),
-
             drawer: AppDrawer(
-              userName: userName,
-              selected: drawerSelected,
+              userName: widget.userName,
+              selected: widget.drawerSelected,
               onTap: (item) {
                 Navigator.pop(context);
                 _handleDrawerTap(context, item);
               },
             ),
-
             appBar: PreferredSize(
               preferredSize: const Size.fromHeight(72),
               child: SafeArea(
@@ -178,11 +191,8 @@ class AppShell extends StatelessWidget {
                           ),
                         ),
                       ),
-
                       const Spacer(),
-
                       Padding(
-                        // 여기 값(왼쪽)을 키우면 프로필/이름이 "더 안쪽"으로 들어갑니다.
                         padding: const EdgeInsets.only(right: 2),
                         child: Row(
                           children: [
@@ -197,7 +207,7 @@ class AppShell extends StatelessWidget {
                             ),
                             const SizedBox(width: 10),
                             Text(
-                              userName,
+                              widget.userName,
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w900,
@@ -212,51 +222,67 @@ class AppShell extends StatelessWidget {
                 ),
               ),
             ),
-
             body: SafeArea(
               top: false,
-              child: mobileBody,
+              child: widget.mobileBody,
             ),
           );
         }
+
+        final viewportWidth = c.maxWidth;
+        final viewportHeight = c.maxHeight;
+        final stageWidth = viewportWidth > designWidth ? viewportWidth : designWidth;
+        final stageHeight = designHeight;
+
         return Scaffold(
           backgroundColor: const Color(0xFFD1E4E8),
           body: SafeArea(
-            child: Center(
+            child: RawScrollbar(
+              controller: _verticalController,
+              thumbVisibility: true,
+              trackVisibility: true,
+              scrollbarOrientation: ScrollbarOrientation.right,
               child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: SizedBox(
-                  width: designWidth,
+                controller: _verticalController,
+                child: RawScrollbar(
+                  controller: _horizontalController,
+                  thumbVisibility: true,
+                  trackVisibility: true,
+                  scrollbarOrientation: ScrollbarOrientation.bottom,
                   child: SingleChildScrollView(
+                    controller: _horizontalController,
+                    scrollDirection: Axis.horizontal,
                     child: SizedBox(
-                      width: designWidth,
-                      height: designHeight,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pagePadding),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: sidePanelWidth,
-                              height: designHeight,
-                              child: SingleChildScrollView(
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(minHeight: designHeight),
+                      width: stageWidth,
+                      height: stageHeight,
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: SizedBox(
+                          width: designWidth,
+                          height: stageHeight,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pagePadding),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SizedBox(
+                                  width: sidePanelWidth,
+                                  height: stageHeight,
                                   child: SideNav(
                                     compact: false,
-                                    selected: sideSelected,
-                                    userName: userName,
+                                    selected: widget.sideSelected,
+                                    userName: widget.userName,
                                     onTap: (item) => _handleSideNavTap(context, item),
-                                    fillHeight: false,
-
-                                    statsExpanded: statsExpanded,
-                                    statsTab: statsTab,
-                                    onStatsExpandedChanged: onStatsExpandedChanged,
+                                    fillHeight: true,
+                                    statsExpanded: widget.statsExpanded,
+                                    statsTab: widget.statsTab,
+                                    onStatsExpandedChanged: widget.onStatsExpandedChanged,
                                     onStatsTabTap: (t) {
                                       final routeName = ModalRoute.of(context)?.settings.name;
                                       final isOnStats = routeName == '/stats';
 
                                       if (isOnStats) {
-                                        onStatsTabTap(t);
+                                        widget.onStatsTabTap(t);
                                         return;
                                       }
 
@@ -269,11 +295,11 @@ class AppShell extends StatelessWidget {
                                     },
                                   ),
                                 ),
-                              ),
+                                const SizedBox(width: panelGap),
+                                Expanded(child: widget.wideBody),
+                              ],
                             ),
-                            const SizedBox(width: panelGap),
-                            Expanded(child: wideBody),
-                          ],
+                          ),
                         ),
                       ),
                     ),

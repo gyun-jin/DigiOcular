@@ -20,6 +20,8 @@ class RankingPage extends StatefulWidget {
 
 class _RankingPageState extends State<RankingPage> {
   RankingTab _tab = RankingTab.tracking;
+  bool _statsExpanded = false;
+  StatsTab _statsTab = StatsTab.all;
 
   @override
   Widget build(BuildContext context) {
@@ -36,10 +38,10 @@ class _RankingPageState extends State<RankingPage> {
       onSideNavTap: (_) {},
 
       // 랭킹 화면에서는 통계 상태가 의미 없으니 더미
-      statsExpanded: false,
-      statsTab: StatsTab.all,
-      onStatsExpandedChanged: (_) {},
-      onStatsTabTap: (_) {},
+      statsExpanded: _statsExpanded,
+      statsTab: _statsTab,
+      onStatsExpandedChanged: (v) => setState(() => _statsExpanded = v),
+      onStatsTabTap: (t) => setState(() => _statsTab = t),
 
       mobileBody: _buildBody(),
       wideBody: _buildBody(),
