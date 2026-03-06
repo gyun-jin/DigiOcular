@@ -1,3 +1,6 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -26,6 +29,7 @@ class _HeterophoriaResultPageState extends State<HeterophoriaResultPage> {
   late TooltipBehavior _tooltipBehavior;
   late ZoomPanBehavior _zoomPanBehavior;
 
+  bool _isSaving = false;
   // MainActivity에서 내려주는 값
   double redS = double.nan;
   double greenS = double.nan; // 가림 제거 "순간" 1프레임 S
@@ -126,6 +130,59 @@ class _HeterophoriaResultPageState extends State<HeterophoriaResultPage> {
     }
   }
 
+  Future<void> _saveResultAndFinish() async {
+    setState(() => _isSaving = true);
+
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) throw Exception("로그인된 사용자가 없습니다.");
+
+      String? downloadUrl;
+
+      // 사진 Storage 업로드
+      if (capturedImagePath != null && File(capturedImagePath!).existsSync()) {
+        final file = File(capturedImagePath!);
+        final fileName = 'phoria_${DateTime.now().millisecondsSinceEpoch}.jpg';
+
+        final storageRef = FirebaseStorage.instance
+            .ref().child('users').child(user.uid).child('phoria_images').child(fileName);
+
+        await storageRef.putFile(file);
+        downloadUrl = await storageRef.getDownloadURL();
+      }
+
+      // Firestore DB 저장
+      await FirebaseFirestore.instance
+          .collection('users').doc(user.uid).collection('phoria_results').add({
+        'redS': redS,
+        'greenS': greenS,
+        'sDelta': sDelta,
+        'uncoverTimeSec': uncoverTimeSec,
+        'statusText': statusText,
+        'imageUrl': downloadUrl,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      // 완료 후 홈으로
+      if (mounted) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => const HomePage()),
+              (route) => false,
+        );
+      }
+    } catch (e) {
+      debugPrint("저장 에러: $e");
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('결과 저장 중 오류가 발생했습니다: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -166,19 +223,19 @@ class _HeterophoriaResultPageState extends State<HeterophoriaResultPage> {
               width: double.infinity,
               height: 50,
               child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pushAndRemoveUntil(
-                    context,
-                    MaterialPageRoute(builder: (context) => const HomePage()),
-                        (route) => false,
-                  );
-                },
+                onPressed: _isSaving ? null : _saveResultAndFinish,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF7EA4BC),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                child: const Text(
-                  '확인',
+                // 🔥 로딩 중일 땐 동그라미 뺑뺑이, 아닐 땐 글자 띄우기!
+                child: _isSaving
+                    ? const SizedBox(
+                  width: 24, height: 24,
+                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                )
+                    : const Text(
+                  '확인 및 저장',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
               ),
