@@ -47,6 +47,7 @@ class MyApp extends StatelessWidget {
 
         // 로그인 성공 후 이동용
         routes: {
+          '/login': (_) => const LoginPage(),
           '/home': (_) => const HomePage(),
           '/stats': (_) => const StatsPage(),
           '/ranking': (_) => const RankingPage(),

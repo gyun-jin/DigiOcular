@@ -146,6 +146,7 @@ class _HomePageState extends State<HomePage> {
           height: '172cm',
           weight: '64kg',
         ),
+        const SizedBox(height: 12),
         const RankingCard(
           tier: 'Silver',
           subtitle: '다음 등급까지 250점 남았어요.',

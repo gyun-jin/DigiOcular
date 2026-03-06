@@ -108,7 +108,7 @@ class _SignupState extends State<Signup> {
                                   ),
                                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                                 ),
-                                onPressed: _checkNicknameDuplicate, 
+                                onPressed: _checkNicknameDuplicate,
                                 child: const Text('중복 확인'),
                               ),
                             ],
