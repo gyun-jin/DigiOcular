@@ -112,6 +112,11 @@ class SideNav extends StatelessWidget {
                   active: statsTab == StatsTab.jump,
                   onTap: () => onStatsTabTap(StatsTab.jump),
                 ),
+                _SubNavTile(
+                  text: '주시',
+                  active: statsTab == StatsTab.fixation,
+                  onTap: () => onStatsTabTap(StatsTab.fixation),
+                ),
                 const SizedBox(height: 6),
               ],
 

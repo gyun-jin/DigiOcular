@@ -1,6 +1,8 @@
 // lib/features/auth/login.dart
 import 'package:flutter/material.dart';
 
+import 'package:firebase_auth/firebase_auth.dart';
+
 import 'package:digiocular/core/auth/auth_state.dart';
 import 'package:digiocular/features/auth/signup.dart';
 import 'package:digiocular/features/home/home_page.dart';
@@ -81,7 +83,8 @@ class _LoginPageState extends State<LoginPage> {
                         hintText: 'Password',
                         suffixIcon: IconButton(
                           onPressed: () => setState(() => _hidePw = !_hidePw),
-                          icon: Icon(_hidePw ? Icons.visibility_off : Icons.visibility),
+                          icon: Icon(_hidePw ? Icons.visibility_off : Icons
+                              .visibility),
                         ),
                       ),
                     ),
@@ -91,7 +94,8 @@ class _LoginPageState extends State<LoginPage> {
                       children: [
                         Checkbox(
                           value: _saveLogin,
-                          onChanged: (v) => setState(() => _saveLogin = v ?? false),
+                          onChanged: (v) =>
+                              setState(() => _saveLogin = v ?? false),
                         ),
                         const Text('로그인 정보 저장'),
                       ],
@@ -149,19 +153,37 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  void _login() {
+  Future<void> _login() async {
+    // 1. async 추가
     final email = _email.text.trim();
-    if (email.isEmpty) {
+    final password = _pw.text.trim(); // 2. password 변수 추가
+
+    if (email.isEmpty || password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('이메일을 입력해주세요')),
+        const SnackBar(content: Text('이메일과 비밀번호를 모두 입력해주세요')),
       );
       return;
     }
 
-    final name = email.contains('@') ? email.split('@').first : email;
-    AuthScope.of(context).login(userName: name);
+    try {
+      // Firebase에 로그인 요청
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
 
-    // 로그인 성공 후 Home으로 교체 이동
-    Navigator.pushReplacementNamed(context, '/home');
+      // 로그인 성공 시 홈 화면으로 이동
+      if (context.mounted) {
+        Navigator.pushReplacementNamed(context, '/home');
+      }
+    } on FirebaseAuthException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('로그인 실패: 다시 확인해 주세요!')),
+        );
+      }
+    } catch (e) {
+      print('알 수 없는 에러: $e');
+    }
   }
 }
