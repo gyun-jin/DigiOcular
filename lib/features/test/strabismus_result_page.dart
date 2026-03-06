@@ -23,10 +23,10 @@ class StrabismusResultPage extends StatelessWidget {
     final double sLeft = (resultData['sLeft'] as num).toDouble();
     final double sValue = (resultData['S'] as num?)?.toDouble() ?? 0.0;
 
-    // 🌟 코틀린에서 보내주는 '상태 텍스트'를 직접 받아옵니다. (에러의 원인이었던 bool 변수들 삭제)
+    // 코틀린에서 보내주는 '상태 텍스트'를 직접 받아옵니다. (에러의 원인이었던 bool 변수들 삭제)
     final String statusText = resultData['statusText'] ?? "측정 불가";
 
-    // 🌟 상태별 색상 지정
+    // 상태별 색상 지정
     Color statusColor;
     if (statusText == "정상") {
       statusColor = Colors.green;

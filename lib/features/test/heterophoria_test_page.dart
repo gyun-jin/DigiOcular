@@ -17,7 +17,7 @@ class _HeterophoriaTestPageState extends State<HeterophoriaTestPage> {
   bool _isCameraInitialized = false;
   bool _isRecording = false;
 
-  // ✅ 추가: 촬영 종료~분석~결과 이동 동안 카메라 화면을 숨기기 위한 상태
+  //  추가: 촬영 종료~분석~결과 이동 동안 카메라 화면을 숨기기 위한 상태
   bool _isProcessing = false;
 
   int _testPhase = 0; // 0: 대기, 1: 빨강(5초), 2: 주황(5초), 3: 초록(5초)
@@ -136,35 +136,35 @@ class _HeterophoriaTestPageState extends State<HeterophoriaTestPage> {
 
     _timer?.cancel();
 
-    // ✅ 1) 즉시 카메라 프리뷰를 숨기고(검은 화면+로딩) 렉처럼 보이는 걸 제거
+    // 1) 즉시 카메라 프리뷰를 숨기고(검은 화면+로딩) 렉처럼 보이는 걸 제거
     setState(() {
       _isProcessing = true;
       _isRecording = false;
       _isCameraInitialized = false; // build에서 프리뷰 대신 처리 화면 나오게
     });
 
-    // ✅ 2) 화면이 먼저 바뀔 시간을 아주 조금 줌(중요)
+    // 2) 화면이 먼저 바뀔 시간을 아주 조금 줌(중요)
     await Future.delayed(const Duration(milliseconds: 50));
 
     try {
-      // ✅ 3) 녹화 종료 (파일 얻기)
+      // 3) 녹화 종료 (파일 얻기)
       final XFile videoFile = await controller.stopVideoRecording();
       final videoPath = videoFile.path;
 
-      // ✅ 4) 카메라 프리뷰/리소스 즉시 정리 (사용자에게 “카메라 꺼짐” 체감)
+      //  4) 카메라 프리뷰/리소스 즉시 정리 (사용자에게 “카메라 꺼짐” 체감)
       try {
         await controller.pausePreview();
       } catch (_) {}
       await controller.dispose();
       _cameraController = null;
 
-      // ✅ 5) 분석 호출 (이 동안은 로딩 화면 유지)
+      //  5) 분석 호출 (이 동안은 로딩 화면 유지)
       final String resultJson =
       await platform.invokeMethod('analyzePhoriaVideo', {'videoPath': videoPath});
 
       if (!mounted) return;
 
-      // ✅ 6) 결과 페이지로 이동
+      //  6) 결과 페이지로 이동
       await Navigator.push(
         context,
         MaterialPageRoute(
@@ -172,7 +172,7 @@ class _HeterophoriaTestPageState extends State<HeterophoriaTestPage> {
         ),
       );
 
-      // ✅ 7) 돌아오면 카메라 다시 켜기
+      //  7) 돌아오면 카메라 다시 켜기
       if (!mounted) return;
       setState(() => _isProcessing = false);
       await _initCamera();

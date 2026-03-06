@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "55497819239",
+    "project_id": "digiocular-d08fe",
+    "storage_bucket": "digiocular-d08fe.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:55497819239:android:1f99f25f8fc607759380c2",
+        "android_client_info": {
+          "package_name": "com.example.digiocular"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBjYeh4CQZIChRwHPN_nS14FwSSBhWiYAE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
