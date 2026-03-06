@@ -9,9 +9,21 @@ import 'features/home/home_page.dart';
 import 'features/ranking/ranking_page.dart';
 
 
-void main() {
+import 'package:firebase_core/firebase_core.dart'; // 추가
+import 'firebase_options.dart'; // flutterfire CLI 세팅 후 생성되는 파일 추가
+
+void main() async {  // 1. async 추가
+  // 2. Flutter 엔진과 Firebase가 통신할 수 있도록 바인딩 초기화
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // 3. Firebase 초기화
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
   runApp(const MyApp());
 }
+
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});

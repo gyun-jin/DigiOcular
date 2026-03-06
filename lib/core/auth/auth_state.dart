@@ -1,26 +1,51 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart'; // 추가
+import 'package:flutter/material.dart';
 
 /// 로그인 상태를 전역으로 관리하는 컨트롤러
 class AuthController extends ChangeNotifier {
+  User? _user;
   String? _userName;
 
-  /// 로그인한 사용자 이름
+  User? get user => _user;
   String? get userName => _userName;
 
-  /// 로그인 여부
-  bool get isLoggedIn => _userName != null;
+  bool get isLoggedIn => _user != null;
 
-  /// 로그인 처리
-  /// - 로그인 성공 시 userName 저장
-  void login({required String userName}) {
-    _userName = userName;
+  AuthController() {
+    // 1. Firebase 로그인 상태 감지 (여기선 async를 뺐습니다!)
+    FirebaseAuth.instance.authStateChanges().listen((User? user) {
+      _user = user;
+
+      if (user != null) {
+        // 유저가 로그인했으면, 아래에 따로 만든 닉네임 가져오기 함수를 실행!
+        _fetchUserName(user.uid);
+      } else {
+        // 로그아웃 상태면 닉네임 비우고 화면 새로고침
+        _userName = null;
+        notifyListeners();
+      }
+    });
+  }
+
+  // 🔥 2. DB에서 닉네임만 따로 가져오는 전용 함수 (여기에 async와 await를 씁니다!)
+  Future<void> _fetchUserName(String uid) async {
+    try {
+      final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      if (doc.exists) {
+        _userName = doc.data()?['nickname'];
+      }
+    } catch (e) {
+      print('닉네임 가져오기 에러: $e');
+    }
+
+    // DB에서 닉네임을 무사히 가져왔으면 화면 새로고침!
     notifyListeners();
   }
 
-  /// 로그아웃 처리
-  void logout() {
-    _userName = null;
-    notifyListeners();
+  Future<void> logout() async {
+    await FirebaseAuth.instance.signOut();
   }
 }
 
