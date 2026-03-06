@@ -86,13 +86,32 @@ class _SignupState extends State<Signup> {
                           const SizedBox(height: 18),
 
                           _label('닉네임'),
-                          TextFormField(
-                            controller: _nickname,
-                            validator: (v) =>
-                            (v == null || v.trim().isEmpty) ? '닉네임을 입력해주세요' : null,
-                            decoration: const InputDecoration(
-                              hintText: '닉네임을 입력해주세요',
-                            ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextFormField(
+                                  controller: _nickname,
+                                  validator: (v) =>
+                                  (v == null || v.trim().isEmpty) ? '닉네임을 입력해주세요' : null,
+                                  decoration: const InputDecoration(
+                                    hintText: '닉네임을 입력해주세요',
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: primary, // 기존의 민트색 테마 적용
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                ),
+                                onPressed: _checkNicknameDuplicate, 
+                                child: const Text('중복 확인'),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 10),
 
@@ -115,25 +134,6 @@ class _SignupState extends State<Signup> {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              SizedBox(
-                                height: 44,
-                                child: ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: primary,
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                                  ),
-                                  onPressed: () {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(content: Text('중복확인: 서버 연결 후 동작')),
-                                    );
-                                  },
-                                  child: const Text('중복확인'),
-                                ),
-                              ),
                             ],
                           ),
                           const SizedBox(height: 10),
@@ -336,6 +336,45 @@ class _SignupState extends State<Signup> {
     );
   }
 
+  Future<void> _checkNicknameDuplicate() async {
+    final String nickname = _nickname.text.trim();
+
+    // 1. 빈칸 검사
+    if (nickname.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('닉네임을 입력해주세요!')),
+      );
+      return;
+    }
+
+    try {
+      // 2. Firestore 'users' 폴더에서 닉네임 검색
+      final QuerySnapshot result = await FirebaseFirestore.instance
+          .collection('users')
+          .where('nickname', isEqualTo: nickname)
+          .get();
+
+      // 3. 결과 확인
+      if (mounted) {
+        if (result.docs.isNotEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('사용 중인 닉네임입니다.')),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('사용 가능')),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('확인 중 오류가 발생했습니다: $e')),
+        );
+      }
+    }
+  }
+
   Future<void> _submit() async {
     // 0. 입력칸에 문제가 없는지 검사 (기존과 동일)
     if (!_formKey.currentState!.validate()) return;
@@ -365,9 +404,9 @@ class _SignupState extends State<Signup> {
       // 3. 성공 시 안내 메시지 띄우고 로그인 화면으로 돌아가기
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('회원가입이 완료되었습니다! 로그인해주세요.')),
+          const SnackBar(content: Text('회원가입이 완료되었습니다!')),
         );
-        Navigator.pop(context); // 현재 창(회원가입)을 닫고 이전 창(로그인)으로 돌아감
+        Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
       }
 
     } on FirebaseAuthException catch (e) {
