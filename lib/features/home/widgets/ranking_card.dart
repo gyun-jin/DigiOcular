@@ -18,7 +18,7 @@ class RankingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppCard(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -27,22 +27,23 @@ class RankingCard extends StatelessWidget {
               style: TextStyle(
                 fontWeight: FontWeight.w900,
                 color: AppColors.textDark,
-                fontSize: 16,
+                fontSize: 23
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Text(
               tier,
               style: const TextStyle(
-                fontSize: 34,
+                fontSize: 60,
                 fontWeight: FontWeight.w900,
                 color: Color(0xFF7D8B8F),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Text(
               subtitle,
               style: const TextStyle(
+                fontSize: 16,
                 color: AppColors.textSub,
                 fontWeight: FontWeight.w600,
               ),

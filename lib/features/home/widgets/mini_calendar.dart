@@ -17,11 +17,11 @@ class MiniCalendar extends StatelessWidget {
     required this.month,
     required this.selected,
     required this.onSelect,
-    this.weekdayFontSize = 20,
-    this.dayFontSize = 20,
-    this.mainAxisSpacing = 18,
-    this.crossAxisSpacing = 8,
-    this.weekdayToGridGap = 18,
+    this.weekdayFontSize = 14,
+    this.dayFontSize = 14,
+    this.mainAxisSpacing = 4,
+    this.crossAxisSpacing = 2,
+    this.weekdayToGridGap = 8,
   });
 
   @override
@@ -53,8 +53,8 @@ class MiniCalendar extends StatelessWidget {
         final maxW = c.maxWidth;
         final cellSize = (maxW - crossAxisSpacing * 6) / 7;
         final gridHeight = (cellSize * rows) + (mainAxisSpacing * (rows - 1));
-        final autoWeekFont = weekdayFontSize.clamp(12.0, cellSize * 0.42);
-        final autoDayFont  = dayFontSize.clamp(12.0, cellSize * 0.48);
+        final autoWeekFont = weekdayFontSize.clamp(10.0, cellSize * 0.4);
+        final autoDayFont  = dayFontSize.clamp(10.0, cellSize * 0.45);
 
 
         return Column(
@@ -75,7 +75,7 @@ class MiniCalendar extends StatelessWidget {
                       w,
                       style: TextStyle(
                         color: color,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         fontSize: autoWeekFont,
                       ),
                     ),
@@ -94,7 +94,7 @@ class MiniCalendar extends StatelessWidget {
                   crossAxisCount: 7,
                   mainAxisSpacing: mainAxisSpacing,
                   crossAxisSpacing: crossAxisSpacing,
-                  childAspectRatio: 1,
+                  childAspectRatio: 1.2,
                 ),
                 itemCount: cells.length,
                 itemBuilder: (_, i) {
@@ -113,21 +113,25 @@ class MiniCalendar extends StatelessWidget {
                     dayTextColor = AppColors.dayText;
                   }
 
+                  // MiniCalendar.dart의 itemBuilder 내부 수정
                   return InkWell(
-                    borderRadius: BorderRadius.circular(999),
                     onTap: () => onSelect(d),
-                    child: Container(
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: isSelected ? AppColors.primary : Colors.transparent,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Text(
-                        '${d.day}',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          color: isSelected ? Colors.white : dayTextColor,
-                          fontSize: autoDayFont,
+                    child: Center( // Center로 감싸서 컨테이너가 셀 전체를 채우지 않게 조절
+                      child: Container(
+                        width: 58,  // 원의 가로 크기 직접 지정
+                        height: 58, // 원의 세로 크기 직접 지정
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: isSelected ? AppColors.primary : Colors.transparent,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          '${d.day}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: isSelected ? Colors.white : dayTextColor,
+                            fontSize: dayFontSize,
+                          ),
                         ),
                       ),
                     ),

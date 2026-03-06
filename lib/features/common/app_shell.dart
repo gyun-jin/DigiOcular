@@ -1,3 +1,4 @@
+﻿import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_state.dart';
@@ -7,7 +8,7 @@ import '../home/widgets/app_drawer.dart';
 import '../home/widgets/side_nav.dart';
 import '../stats/stats_types.dart';
 
-class AppShell extends StatelessWidget {
+class AppShell extends StatefulWidget {
   final String userName;
 
   final DrawerItem drawerSelected;
@@ -38,6 +39,21 @@ class AppShell extends StatelessWidget {
     required this.mobileBody,
     required this.wideBody,
   });
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  final ScrollController _verticalController = ScrollController();
+  final ScrollController _horizontalController = ScrollController();
+
+  @override
+  void dispose() {
+    _verticalController.dispose();
+    _horizontalController.dispose();
+    super.dispose();
+  }
 
   bool _isStatsChild(DrawerItem item) {
     return item == DrawerItem.statsAll ||
@@ -88,20 +104,20 @@ class AppShell extends StatelessWidget {
       final isOnStats = routeName == '/stats';
 
       if (isOnStats) {
-        onStatsTabTap(target);
+        widget.onStatsTabTap(target);
         return;
       }
 
       Navigator.pushNamedAndRemoveUntil(
         context,
         '/stats',
-            (r) => false,
+        (r) => false,
         arguments: target,
       );
       return;
     }
 
-    onDrawerTap(item);
+    widget.onDrawerTap(item);
   }
 
   void _handleSideNavTap(BuildContext context, NavItem item) {
@@ -128,28 +144,31 @@ class AppShell extends StatelessWidget {
       return;
     }
 
-    onSideNavTap(item);
+    widget.onSideNavTap(item);
   }
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
-        final wide = c.maxWidth >= 900;
+        const designWidth = 1440.0;
+        const designHeight = 1024.0;
+        const sidePanelWidth = 200.0;
+        const panelGap = 16.0;
 
-        if (!wide) {
+        final useDesktopShell = kIsWeb || c.maxWidth >= 1024;
+
+        if (!useDesktopShell) {
           return Scaffold(
             backgroundColor: const Color(0xFFD1E4E8),
-
             drawer: AppDrawer(
-              userName: userName,
-              selected: drawerSelected,
+              userName: widget.userName,
+              selected: widget.drawerSelected,
               onTap: (item) {
                 Navigator.pop(context);
                 _handleDrawerTap(context, item);
               },
             ),
-
             appBar: PreferredSize(
               preferredSize: const Size.fromHeight(72),
               child: SafeArea(
@@ -172,11 +191,8 @@ class AppShell extends StatelessWidget {
                           ),
                         ),
                       ),
-
                       const Spacer(),
-
                       Padding(
-                        // 여기 값(왼쪽)을 키우면 프로필/이름이 "더 안쪽"으로 들어갑니다.
                         padding: const EdgeInsets.only(right: 2),
                         child: Row(
                           children: [
@@ -191,7 +207,7 @@ class AppShell extends StatelessWidget {
                             ),
                             const SizedBox(width: 10),
                             Text(
-                              userName,
+                              widget.userName,
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w900,
@@ -206,55 +222,90 @@ class AppShell extends StatelessWidget {
                 ),
               ),
             ),
-
             body: SafeArea(
               top: false,
-              child: mobileBody,
+              child: widget.mobileBody,
             ),
           );
         }
 
-
-        final compact = c.maxWidth < 1100;
+        final viewportWidth = c.maxWidth;
+        final viewportHeight = c.maxHeight;
+        final stageWidth = viewportWidth > designWidth ? viewportWidth : designWidth;
+        final stageHeight = designHeight;
 
         return Scaffold(
           backgroundColor: const Color(0xFFD1E4E8),
           body: SafeArea(
-            child: Row(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(left: AppSpacing.pagePadding),
-                  child: SideNav(
-                    compact: compact,
-                    selected: sideSelected,
-                    userName: userName,
-                    onTap: (item) => _handleSideNavTap(context, item),
-                    fillHeight: true,
+            child: RawScrollbar(
+              controller: _verticalController,
+              thumbVisibility: true,
+              trackVisibility: true,
+              scrollbarOrientation: ScrollbarOrientation.right,
+              child: SingleChildScrollView(
+                controller: _verticalController,
+                child: RawScrollbar(
+                  controller: _horizontalController,
+                  thumbVisibility: true,
+                  trackVisibility: true,
+                  scrollbarOrientation: ScrollbarOrientation.bottom,
+                  child: SingleChildScrollView(
+                    controller: _horizontalController,
+                    scrollDirection: Axis.horizontal,
+                    child: SizedBox(
+                      width: stageWidth,
+                      height: stageHeight,
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: SizedBox(
+                          width: designWidth,
+                          height: stageHeight,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pagePadding),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SizedBox(
+                                  width: sidePanelWidth,
+                                  height: stageHeight,
+                                  child: SideNav(
+                                    compact: false,
+                                    selected: widget.sideSelected,
+                                    userName: widget.userName,
+                                    onTap: (item) => _handleSideNavTap(context, item),
+                                    fillHeight: true,
+                                    statsExpanded: widget.statsExpanded,
+                                    statsTab: widget.statsTab,
+                                    onStatsExpandedChanged: widget.onStatsExpandedChanged,
+                                    onStatsTabTap: (t) {
+                                      final routeName = ModalRoute.of(context)?.settings.name;
+                                      final isOnStats = routeName == '/stats';
 
-                    statsExpanded: statsExpanded,
-                    statsTab: statsTab,
-                    onStatsExpandedChanged: onStatsExpandedChanged,
-                    onStatsTabTap: (t) {
-                      final routeName = ModalRoute.of(context)?.settings.name;
-                      final isOnStats = routeName == '/stats';
+                                      if (isOnStats) {
+                                        widget.onStatsTabTap(t);
+                                        return;
+                                      }
 
-                      if (isOnStats) {
-                        onStatsTabTap(t);
-                        return;
-                      }
-
-                      Navigator.pushNamedAndRemoveUntil(
-                        context,
-                        '/stats',
-                            (r) => false,
-                        arguments: t,
-                      );
-                    },
+                                      Navigator.pushNamedAndRemoveUntil(
+                                        context,
+                                        '/stats',
+                                        (r) => false,
+                                        arguments: t,
+                                      );
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(width: panelGap),
+                                Expanded(child: widget.wideBody),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-                const SizedBox(width: 16),
-                Expanded(child: wideBody),
-              ],
+              ),
             ),
           ),
         );
