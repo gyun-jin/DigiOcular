@@ -1,4 +1,4 @@
-import 'dart:convert'; // 🌟 추가된 부분: JSON 파싱을 위해 필요합니다.
+import 'dart:convert'; // 추가된 부분: JSON 파싱을 위해 필요합니다.
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';

@@ -2,9 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+
 import '../home/home_page.dart';
 
-class StrabismusResultPage extends StatelessWidget {
+class StrabismusResultPage extends StatefulWidget {
   final String imagePath;
   final String analysisJson;
 
@@ -13,10 +18,79 @@ class StrabismusResultPage extends StatelessWidget {
     required this.imagePath,
     required this.analysisJson,
   }) : super(key: key);
+  @override
+  State<StrabismusResultPage> createState() => _StrabismusResultPageState();
+}
+class _StrabismusResultPageState extends State<StrabismusResultPage> {
+  // 🔥 저장 중인지 확인하는 상태 변수
+  bool _isSaving = false;
 
+  // 🔥 파이어베이스에 결과와 사진을 저장하는 함수
+  Future<void> _saveResultAndFinish(double sRight, double sLeft, double sValue, String statusText) async {
+    setState(() => _isSaving = true); // 로딩 켜기
+
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        throw Exception("로그인된 사용자가 없습니다.");
+      }
+
+      String? downloadUrl;
+
+      // 사진 Storage 업로드
+      if (widget.imagePath.isNotEmpty && File(widget.imagePath).existsSync()) {
+        final file = File(widget.imagePath);
+        final fileName = 'strabismus_${DateTime.now().millisecondsSinceEpoch}.jpg';
+
+        final storageRef = FirebaseStorage.instance
+            .ref()
+            .child('users')
+            .child(user.uid)
+            .child('strabismus_images')
+            .child(fileName);
+
+        await storageRef.putFile(file);
+        downloadUrl = await storageRef.getDownloadURL();
+      }
+
+      // Firestore DB 저장 (사시 결과 전용 폴더)
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('strabismus_results')
+          .add({
+        'sRight': sRight,
+        'sLeft': sLeft,
+        'sValue': sValue,
+        'statusText': statusText,
+        'imageUrl': downloadUrl,
+        'createdAt': FieldValue.serverTimestamp(), // 현재 시간 기록
+      });
+
+      // 저장 완료 후 홈 화면으로 이동
+      if (mounted) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => const HomePage()),
+              (route) => false,
+        );
+      }
+    } catch (e) {
+      debugPrint("저장 에러: $e");
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('결과 저장 중 오류가 발생했습니다: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false); // 로딩 끄기
+      }
+    }
+  }
   @override
   Widget build(BuildContext context) {
-    final Map<String, dynamic> resultData = jsonDecode(analysisJson);
+    final Map<String, dynamic> resultData = jsonDecode(widget.analysisJson);
 
     // 안전하게 double로 변환
     final double sRight = (resultData['sRight'] as num).toDouble();
@@ -70,18 +144,21 @@ class StrabismusResultPage extends StatelessWidget {
               width: double.infinity,
               height: 50,
               child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pushAndRemoveUntil(
-                    context,
-                    MaterialPageRoute(builder: (context) => const HomePage()), // 홈 화면으로 이동
-                        (route) => false,
-                  );
-                },
+                onPressed: _isSaving ? null : () => _saveResultAndFinish(sRight, sLeft, sValue, statusText),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF7EA4BC),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                child: const Text('확인', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
+                // 로딩 애니메이션 추가
+                child: _isSaving
+                    ? const SizedBox(
+                  width: 24, height: 24,
+                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)
+                )
+                : const Text(
+                  '확인 및 저장',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+                ),
               ),
             ),
           ],
@@ -101,7 +178,7 @@ class StrabismusResultPage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           FutureBuilder<ui.Image>(
-            future: _loadImage(imagePath),
+            future: _loadImage(widget.imagePath),
             builder: (context, snapshot) {
               if (snapshot.hasData) {
                 final image = snapshot.data!;
