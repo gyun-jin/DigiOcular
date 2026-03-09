@@ -44,20 +44,16 @@ class _HomePageState extends State<HomePage> {
 
     // 1. 한국 시간 기준 검색할 날짜의 시작과 끝
     final startOfDay = DateTime(date.year, date.month, date.day);
-    final endOfDay = DateTime(date.year, date.month, date.day, 23, 59, 59);
-
-    // 2. DB에 저장된 UTC 시간 형식으로 변환
-    final startUtc = startOfDay.toUtc().toIso8601String();
-    final endUtc = endOfDay.toUtc().toIso8601String();
+    final endOfDay = DateTime(date.year, date.month, date.day, 23, 59, 59,999);
 
     try {
-      // 3. 내 폴더(uid) -> sessions 폴더에서 해당 날짜 사이의 기록 가져오기
+      // 2. play_date(시작 시간)를 기준으로 해당 날짜의 게임 세션을 전부 가져옴
       final snap = await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
           .collection('SessionResult')
-          .where('play_date', isGreaterThanOrEqualTo: startUtc)
-          .where('play_date', isLessThanOrEqualTo: endUtc)
+          .where('play_date', isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay))
+          .where('play_date', isLessThanOrEqualTo: Timestamp.fromDate(endOfDay))
           .orderBy('play_date')
           .get();
 
@@ -65,20 +61,37 @@ class _HomePageState extends State<HomePage> {
       final List<PlayRow> fetchedPlays = snap.docs.map((doc) {
         final data = doc.data();
 
-        // DB에 있는 게임 이름(game_type) 그대로 가져오기
+        // 게임 이름(game_type) 가져오기
         final String gameName = data['game_type'] ?? '알 수 없는 게임';
-        final String playDateUtc = data['play_date'] ?? '';
 
-        String timeStr = '';
-        if (playDateUtc.isNotEmpty) {
-          // UTC를 한국 시간으로 바꾸고 시간:분(HH:mm) 모양으로 만들기
-          final localTime = DateTime.parse(playDateUtc).toLocal();
-          final h = localTime.hour.toString().padLeft(2, '0');
-          final m = localTime.minute.toString().padLeft(2, '0');
-          timeStr = '$h:$m';
+        // DB에 있는 게임 이름(game_type) 그대로 가져오기
+        final Timestamp? startTs = data['play_date'] as Timestamp?;
+        final Timestamp? endTs = data['end_time'] as Timestamp?;
+
+        String timeRangeStr = '';
+        if (startTs != null && endTs != null) {
+          // Timestamp를 플러터 DateTime으로 변환
+          final startTime = startTs.toDate().toLocal();
+          final endTime = endTs.toDate().toLocal();
+
+          // HH:mm 포맷으로 만들기 (예: 09:00, 12:30)
+          final startH = startTime.hour.toString().padLeft(2, '0');
+          final startM = startTime.minute.toString().padLeft(2, '0');
+          final endH = endTime.hour.toString().padLeft(2, '0');
+          final endM = endTime.minute.toString().padLeft(2, '0');
+
+          // 사진에 나온 것처럼 "시작시간 ~ 종료시간" 형태로 조립합니다.
+          timeRangeStr = '$startH:$startM ~ $endH:$endM';
+        }
+        // 혹시라도 게임이 비정상 종료되어서 end_time이 없는 경우를 위한 예외 처리
+        else if (startTs != null) {
+          final startTime = startTs.toDate().toLocal();
+          final startH = startTime.hour.toString().padLeft(2, '0');
+          final startM = startTime.minute.toString().padLeft(2, '0');
+          timeRangeStr = '$startH:$startM ~ 종료알수없음';
         }
 
-        return PlayRow(title: gameName, timeRange: timeStr);
+        return PlayRow(title: gameName, timeRange: timeRangeStr);
       }).toList();
 
       // 5. 화면에 반영하기
@@ -185,7 +198,10 @@ class _HomePageState extends State<HomePage> {
       onNextMonth: () => setState(() {
         _focusedMonth = DateTime(_focusedMonth.year, _focusedMonth.month + 1, 1);
       }),
-      onSelectDate: (d) => setState(() => _selectedDate = d),
+      onSelectDate: (d) {
+        setState(() => _selectedDate = d);
+        _fetchDailySessions(d);
+      },
     );
   }
 

@@ -104,7 +104,7 @@ class _StatsPageState extends State<StatsPage> {
       case StatsTab.jump:
         return const _Placeholder(title: '도약 페이지(임시)');
       case StatsTab.fixation:
-        return const _Placeholder(title: '주시 페이지(임시)');
+        return const _Placeholder(title: '고정 페이지(임시)');
     }
   }
 
@@ -117,7 +117,7 @@ class _StatsPageState extends State<StatsPage> {
       case StatsTab.jump:
         return '도약';
       case StatsTab.fixation:
-        return '주시';
+        return '고정';
     }
   }
 }
