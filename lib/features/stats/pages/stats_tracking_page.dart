@@ -17,8 +17,7 @@ class _StatsTrackingPageState extends State<StatsTrackingPage> {
   // 선택한 날짜
   DateTime _selectedDate = DateTime(2026, 10, 26);
 
-  // 실제로는 DB/서버에서 가져온다고 치고, 예시 데이터(날짜별 점수/정확도)
-  // 날짜 단위로 조회가 가능해야 합니다.
+  // 실제로는 DB/서버에서 가져옴, 예시 데이터(날짜별 점수/정확도)
   final List<_DayResult> _results = [
     _DayResult(DateTime(2026, 3, 2), score: 33, accuracy: 72),
     _DayResult(DateTime(2026, 3, 3), score: 44, accuracy: 74),

@@ -40,7 +40,7 @@ class _StrabismusTestPageState extends State<StrabismusTestPage> {
         _cameraController = CameraController(
           frontCamera,
           ResolutionPreset.high, // 해상도 설정
-          enableAudio: false,    // 사진 촬영이므로 오디오는 끕니다
+          enableAudio: false,
         );
 
         await _cameraController!.initialize();
@@ -57,7 +57,7 @@ class _StrabismusTestPageState extends State<StrabismusTestPage> {
     }
   }
 
-  // 🌟 촬영 및 분석 요청 함수 (에러 방어 로직 추가됨)
+  // 촬영 및 분석 요청 함수 (에러 방어 로직 추가됨)
   Future<void> _captureAndAnalyze() async {
     if (_cameraController == null || !_cameraController!.value.isInitialized) return;
 
@@ -75,7 +75,7 @@ class _StrabismusTestPageState extends State<StrabismusTestPage> {
 
       if (!mounted) return;
 
-      // 🌟 JSON 데이터를 미리 열어보고 문제가 없는지 확인합니다.
+      // JSON 데이터를 미리 열어보고 문제가 없는지 확인합니다.
       final Map<String, dynamic> resultData = jsonDecode(resultJson);
 
       // 코틀린에서 에러 메시지를 보냈거나, 눈(cropRect) 데이터를 못 찾은 경우

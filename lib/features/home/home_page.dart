@@ -1,4 +1,6 @@
 ﻿import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../core/auth/auth_state.dart';
 import '../../theme/app_spacing.dart';
@@ -26,16 +28,69 @@ class _HomePageState extends State<HomePage> {
   bool _statsExpanded = false;
   StatsTab _statsTab = StatsTab.all;
 
-  DateTime _dKey(DateTime d) => DateTime(d.year, d.month, d.day);
+  List<PlayRow> _todayPlays = [];
 
-  late final Map<DateTime, List<PlayRow>> _playByDate = {
-    _dKey(DateTime(2026, 3, 26)): const [
-      PlayRow(title: '[Tracking]', timeRange: '09:00 - 12:30'),
-      PlayRow(title: '[Focus]', timeRange: '19:00 - 19:20'),
-    ],
-  };
+  @override
+  void initState() {
+    super.initState();
+    // 화면이 처음 켜질 때 오늘 날짜 데이터를 불러옵니다.
+    _fetchDailySessions(_selectedDate);
+  }
 
-  List<PlayRow> get _todayPlays => _playByDate[_dKey(_selectedDate)] ?? const [];
+  // 선택한 날짜의 게임 내역을 파이어베이스에서 불러오는 함수
+  Future<void> _fetchDailySessions(DateTime date) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    // 1. 한국 시간 기준 검색할 날짜의 시작과 끝
+    final startOfDay = DateTime(date.year, date.month, date.day);
+    final endOfDay = DateTime(date.year, date.month, date.day, 23, 59, 59);
+
+    // 2. DB에 저장된 UTC 시간 형식으로 변환
+    final startUtc = startOfDay.toUtc().toIso8601String();
+    final endUtc = endOfDay.toUtc().toIso8601String();
+
+    try {
+      // 3. 내 폴더(uid) -> sessions 폴더에서 해당 날짜 사이의 기록 가져오기
+      final snap = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('SessionResult')
+          .where('play_date', isGreaterThanOrEqualTo: startUtc)
+          .where('play_date', isLessThanOrEqualTo: endUtc)
+          .orderBy('play_date')
+          .get();
+
+      // 4. 받아온 데이터를 달력 리스트 형태(PlayRow)로 변환
+      final List<PlayRow> fetchedPlays = snap.docs.map((doc) {
+        final data = doc.data();
+
+        // DB에 있는 게임 이름(game_type) 그대로 가져오기
+        final String gameName = data['game_type'] ?? '알 수 없는 게임';
+        final String playDateUtc = data['play_date'] ?? '';
+
+        String timeStr = '';
+        if (playDateUtc.isNotEmpty) {
+          // UTC를 한국 시간으로 바꾸고 시간:분(HH:mm) 모양으로 만들기
+          final localTime = DateTime.parse(playDateUtc).toLocal();
+          final h = localTime.hour.toString().padLeft(2, '0');
+          final m = localTime.minute.toString().padLeft(2, '0');
+          timeStr = '$h:$m';
+        }
+
+        return PlayRow(title: gameName, timeRange: timeStr);
+      }).toList();
+
+      // 5. 화면에 반영하기
+      if (mounted) {
+        setState(() {
+          _todayPlays = fetchedPlays;
+        });
+      }
+    } catch (e) {
+      debugPrint("데이터 불러오기 에러: $e");
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
