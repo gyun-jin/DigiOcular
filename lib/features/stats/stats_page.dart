@@ -10,6 +10,8 @@ import '../home/widgets/side_nav.dart';
 import 'stats_types.dart';
 import 'pages/stats_all_page.dart';
 import 'pages/stats_tracking_page.dart';
+import 'pages/stats_jump_page.dart';
+import 'pages/stats_fixation_page.dart';
 
 class StatsPage extends StatefulWidget {
   const StatsPage({super.key});
@@ -102,9 +104,9 @@ class _StatsPageState extends State<StatsPage> {
       case StatsTab.tracking:
         return const StatsTrackingPage();
       case StatsTab.jump:
-        return const _Placeholder(title: '도약 페이지(임시)');
+        return const StatsJumpPage();
       case StatsTab.fixation:
-        return const _Placeholder(title: '고정 페이지(임시)');
+        return const StatsFixationPage();;
     }
   }
 
