@@ -34,10 +34,10 @@ class _StatsAllPageState extends State<StatsAllPage> {
   // 게임별 설정 매핑 (게임명, 불러올 지표 이름)
   final List<Map<String, String>> _gameConfigs = [
     {'id': 'SaccadeMole', 'title': 'SaccadeMole', 'metric': 'total_score'},
-    {'id': 'EyeGo', 'title': 'EyeGo', 'metric': 'saccade_hits'},
+    {'id': 'EyeGo', 'title': 'EyeGo', 'metric': 'total_score'},
     {'id': 'FruitsOrBoom', 'title': 'FruitsOrBoom', 'metric': 'total_score'},
     {'id': 'RhythmGame', 'title': 'RhythmGame', 'metric': 'total_score'},
-    {'id': 'TailBreaker', 'title': 'TailBreaker', 'metric': 'gain'},
+    {'id': 'TailBreaker', 'title': 'TailBreaker', 'metric': 'total_score'},
   ];
 
   @override

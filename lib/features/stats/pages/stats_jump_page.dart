@@ -215,13 +215,13 @@ class _StatsJumpPageState extends State<StatsJumpPage> {
       card2Title = 'Latency'; card2Value = '${(selectedSession?.latencyMs != 0 ? selectedSession?.latencyMs : selectedSession?.baseLatencyMs)?.toStringAsFixed(1) ?? 0}ms';
     } else if (gameType == 'EyeGo') {
       card1Title = 'Base Latency'; card1Value = '${selectedSession?.baseLatencyMs.toStringAsFixed(1) ?? 0}ms';
-      card2Title = '기록 없음'; card2Value = '-';
+      card2Title = '-'; card2Value = '-';
     } else if (gameType == 'FruitsOrBoom') {
       card1Title = 'Loss of Fixation'; card1Value = '${selectedSession?.lossOfFixation.toInt() ?? 0}';
       card2Title = 'Base Latency'; card2Value = '${selectedSession?.baseLatencyMs.toStringAsFixed(1) ?? 0}ms';
     } else if (gameType == 'TailBreaker') {
       card1Title = 'Base Latency'; card1Value = '${selectedSession?.baseLatencyMs.toStringAsFixed(1) ?? 0}ms';
-      card2Title = '기록 없음'; card2Value = '-';
+      card2Title = '-'; card2Value = '-';
     } else if (gameType == 'I-Rhythm') {
       card1Title = 'Accuracy'; card1Value = '${selectedSession?.baseAccuracy.toStringAsFixed(1) ?? 0}';
       card2Title = 'Base Latency'; card2Value = '${selectedSession?.baseLatencyMs.toStringAsFixed(1) ?? 0}ms';

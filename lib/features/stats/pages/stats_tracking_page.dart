@@ -212,10 +212,10 @@ class _StatsTrackingPageState extends State<StatsTrackingPage> {
 
     if (gameType == 'SaccadeMole') {
       card1Title = 'Accuracy'; card1Value = '${selectedSession?.baseAccuracy.toStringAsFixed(1) ?? 0}';
-      card2Title = '기록 없음'; card2Value = '-';
+      card2Title = '-'; card2Value = '-';
     } else if (gameType == 'EyeGo' || gameType == 'FruitsOrBoom') {
       card1Title = 'RMSE'; card1Value = '${selectedSession?.baseRmse.toStringAsFixed(2) ?? 0}';
-      card2Title = '기록 없음'; card2Value = '-';
+      card2Title = '-'; card2Value = '-';
     } else if (gameType == 'TailBreaker') {
       card1Title = 'Accuracy'; card1Value = '${selectedSession?.baseAccuracy.toStringAsFixed(1) ?? 0}';
       card2Title = 'RMSE'; card2Value = '${selectedSession?.baseRmse.toStringAsFixed(2) ?? 0}';
