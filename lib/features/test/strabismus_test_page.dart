@@ -1,4 +1,4 @@
-import 'dart:convert'; // 🌟 추가된 부분: JSON 파싱을 위해 필요합니다.
+import 'dart:convert'; //  추가된 부분: JSON 파싱을 위해 필요합니다.
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
@@ -75,7 +75,7 @@ class _StrabismusTestPageState extends State<StrabismusTestPage> {
 
       if (!mounted) return;
 
-      // 🌟 JSON 데이터를 미리 열어보고 문제가 없는지 확인합니다.
+      // JSON 데이터를 미리 열어보고 문제가 없는지 확인합니다.
       final Map<String, dynamic> resultData = jsonDecode(resultJson);
 
       // 코틀린에서 에러 메시지를 보냈거나, 눈(cropRect) 데이터를 못 찾은 경우

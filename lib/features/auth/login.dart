@@ -172,6 +172,22 @@ class _LoginPageState extends State<LoginPage> {
         password: password,
       );
 
+      try {
+        print('--- 1. 파이어베이스 로그인 시도 중 ---'); // 👈 추가
+        await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: email,
+          password: password,
+        );
+
+        print('--- 2. 로그인 성공! 화면 이동 시도 ---'); // 👈 추가
+        if (context.mounted) {
+          Navigator.pushReplacementNamed(context, '/home');
+        }
+      } on FirebaseAuthException catch (e) {
+        print('--- 파이어베이스 에러: ${e.code} ---'); // 👈 추가
+      } catch (e) {
+        print('--- 알 수 없는 에러: $e ---');
+      }
       // 로그인 성공 시 홈 화면으로 이동
       if (context.mounted) {
         Navigator.pushReplacementNamed(context, '/home');
