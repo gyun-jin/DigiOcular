@@ -49,13 +49,13 @@ class _RankingListPageState extends State<RankingListPage> {
       final String gameName = _getGameName();
       final currentUid = FirebaseAuth.instance.currentUser?.uid;
 
-      // 💡 최적화됨: 전체 데이터를 뒤지지 않고, Rankings 컬렉션에서 해당 게임의 TopScores만 가져옵니다.
-      // 상위 50개만 가져오도록 limit을 걸어 요금을 절약합니다.
+      // 전체 데이터를 뒤지지 않고, Rankings 컬렉션에서 해당 게임의 TopScores만 가져옴.
+      // 상위 50개만 가져오도록 limit 검.
       final snap = await FirebaseFirestore.instance
           .collection('Rankings')
           .doc(gameName)
           .collection('TopScores')
-          .orderBy('score', descending: true)
+          .orderBy('total_score', descending: true)
           .limit(50)
           .get();
 
@@ -65,20 +65,19 @@ class _RankingListPageState extends State<RankingListPage> {
 
       for (var doc in snap.docs) {
         final data = doc.data();
-        final uid = doc.id; // 문서 ID 자체를 UID로 사용할 예정이므로 중복 체크(seenUids)가 필요 없습니다!
+        final uid = doc.id;
 
-        final score = (data['score'] as num?)?.toInt() ?? 0;
+        final score = (data['total_score'] as num?)?.toInt() ?? 0;
 
-        // date가 문자열로 저장되어 있을 수도 있고 Timestamp일 수도 있으니 안전하게 처리
-        String dateStr = '';
+        String dateStr = '-';
         if (data['date'] is Timestamp) {
           final playDate = (data['date'] as Timestamp).toDate();
-          dateStr = '${playDate.year}.${playDate.month.toString().padLeft(2,'0')}.${playDate.day.toString().padLeft(2,'0')}';
+          dateStr = '${playDate.year}.${playDate.month.toString().padLeft(2, '0')}.${playDate.day.toString().padLeft(2, '0')}';
         } else {
-          dateStr = data['date']?.toString() ?? '-';
+          dateStr = data['date'].toString();
         }
 
-        final nickname = data['nickname'] ?? '익명';
+        final nickname = data['nickname'];
         final age = data['age'] ?? '-';
 
         final row = _RankRow(
@@ -98,38 +97,8 @@ class _RankingListPageState extends State<RankingListPage> {
         currentRank++;
       }
 
-      // 💡 만약 상위 50명 안에 내가 없다면, 내 등수만 따로 한번 더 조회합니다. (선택적 최적화)
-      if (currentUid != null && myCurrentRank == null) {
-        final myDoc = await FirebaseFirestore.instance
-            .collection('Rankings')
-            .doc(gameName)
-            .collection('TopScores')
-            .doc(currentUid)
-            .get();
+      //  만약 상위 50명 안에 없다면, 해당 사용자 등수만 따로 한번 더 조회
 
-        if (myDoc.exists) {
-          final myData = myDoc.data()!;
-          final myScore = (myData['score'] as num?)?.toInt() ?? 0;
-
-          // 내 점수보다 높은 사람이 몇 명인지 세어서 내 등수를 구합니다. (이것도 카운트 쿼리라 저렴합니다)
-          final higherScores = await FirebaseFirestore.instance
-              .collection('Rankings')
-              .doc(gameName)
-              .collection('TopScores')
-              .where('score', isGreaterThan: myScore)
-              .count()
-              .get();
-
-          myCurrentRank = _RankRow(
-            rank: (higherScores.count ?? 0) + 1,
-            uid: currentUid,
-            nickname: myData['nickname'] ?? '익명',
-            age: myData['age'] ?? '-',
-            date: myData['date'] is String ? myData['date'] : '최근', // 날짜 포맷팅은 위와 동일하게 적용 필요
-            score: myScore,
-          );
-        }
-      }
 
       setState(() {
         _allRanks = fetchedRanks;
@@ -198,7 +167,6 @@ class _RankingListPageState extends State<RankingListPage> {
     );
   }
   }
-
 class _TableHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -209,28 +177,28 @@ class _TableHeader extends StatelessWidget {
       decoration: BoxDecoration(color: const Color(0xFFF4F7F9), borderRadius: BorderRadius.circular(10)),
       child: const Row(
         children: [
-          SizedBox(width: 32, child: Align(alignment: Alignment.centerLeft, child: Text('등수', style: headerStyle))),
-          SizedBox(width: 10),
-          Expanded(child: Align(alignment: Alignment.centerLeft, child: Text('닉네임', style: headerStyle))),
-          SizedBox(width: 54, child: Align(alignment: Alignment.centerLeft, child: Text('나이대', style: headerStyle))),
-          SizedBox(width: 78, child: Align(alignment: Alignment.centerLeft, child: Text('날짜', style: headerStyle))),
-          SizedBox(width: 46, child: Align(alignment: Alignment.centerRight, child: Text('점수', style: headerStyle))),
+          SizedBox(width: 32, child: Align(alignment: Alignment.center, child: Text('등수', style: headerStyle))),
+          SizedBox(width: 16),
+          Expanded(flex: 4, child: Align(alignment: Alignment.centerLeft, child: Text('닉네임', style: headerStyle))),
+          Expanded(flex: 2, child: Align(alignment: Alignment.center, child: Text('나이대', style: headerStyle))),
+          Expanded(flex: 3, child: Align(alignment: Alignment.center, child: Text('날짜', style: headerStyle))),
+          Expanded(flex: 2, child: Align(alignment: Alignment.centerRight, child: Text('점수', style: headerStyle))),
         ],
       ),
     );
   }
 }
 
+// 2. 리스트 데이터 (헤더와 똑같은 비율 적용)
 class _RankRowCard extends StatelessWidget {
   final _RankRow row;
-  final bool isMyRank; //  내 랭킹인지 판별하여 색상 반전
+  final bool isMyRank;
   const _RankRowCard({required this.row, required this.isMyRank});
 
   @override
   Widget build(BuildContext context) {
     final isTop3 = row.rank <= 3;
 
-    // 내 랭킹일 경우 돋보이도록 색상 설정
     final bgColor = isMyRank ? AppColors.primary : Colors.white;
     final txtColor = isMyRank ? Colors.white : const Color(0xFF203137);
     final subTxtColor = isMyRank ? Colors.white70 : const Color(0xFF6B7B80);
@@ -247,35 +215,39 @@ class _RankRowCard extends StatelessWidget {
         children: [
           SizedBox(
             width: 32,
-            child: Text(
-              '${row.rank}',
-              style: TextStyle(fontWeight: FontWeight.w900, color: isTop3 ? highlightColor : txtColor),
+            child: Align(
+              alignment: Alignment.center,
+              child: Text('${row.rank}', style: TextStyle(fontWeight: FontWeight.w900, color: isTop3 ? highlightColor : txtColor)),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 16),
+          // 헤더와 동일한 flex 적용
           Expanded(
-            child: Text(
-              row.nickname,
-              style: TextStyle(fontWeight: FontWeight.w800, color: txtColor),
-              overflow: TextOverflow.ellipsis,
+            flex: 4,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(row.nickname, style: TextStyle(fontWeight: FontWeight.w800, color: txtColor), overflow: TextOverflow.ellipsis),
             ),
           ),
-          SizedBox(
-            width: 54,
-            child: Text(row.age, style: TextStyle(fontWeight: FontWeight.w800, color: subTxtColor)),
+          Expanded(
+            flex: 2,
+            child: Align(
+              alignment: Alignment.center,
+              child: Text(row.age, style: TextStyle(fontWeight: FontWeight.w800, color: subTxtColor)),
+            ),
           ),
-          SizedBox(
-            width: 78,
-            child: Text(row.date, style: TextStyle(fontWeight: FontWeight.w800, color: subTxtColor)),
+          Expanded(
+            flex: 3,
+            child: Align(
+              alignment: Alignment.center,
+              child: Text(row.date, style: TextStyle(fontWeight: FontWeight.w800, color: subTxtColor)),
+            ),
           ),
-          SizedBox(
-            width: 46,
+          Expanded(
+            flex: 2,
             child: Align(
               alignment: Alignment.centerRight,
-              child: Text(
-                '${row.score}',
-                style: TextStyle(fontWeight: FontWeight.w900, color: highlightColor),
-              ),
+              child: Text('${row.score}', style: TextStyle(fontWeight: FontWeight.w900, color: highlightColor)),
             ),
           ),
         ],
