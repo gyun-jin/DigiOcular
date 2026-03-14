@@ -1,1 +1,7 @@
-enum RankingTab { tracking, jump, fixation }
+enum RankingTab {
+  saccadeMole,
+  eyeGo,
+  fruitsOrBoom,
+  tailBreaker,
+  iRhythm,
+}

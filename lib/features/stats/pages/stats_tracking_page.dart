@@ -1,8 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:syncfusion_flutter_charts/charts.dart';
 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
+
+// DB에서 파싱한 하루치 통합 데이터 모델
+class SessionData {
+  final DateTime playDate;
+  final String gameType;
+  final double baseAccuracy;
+  final double baseRmse;
+  final double lossOfFixation;
+  final List<_XY> gazeLogs;
+
+  SessionData({
+    required this.playDate,
+    required this.gameType,
+    required this.baseAccuracy,
+    required this.baseRmse,
+    required this.lossOfFixation,
+    required this.gazeLogs,
+  });
+}
 
 class StatsTrackingPage extends StatefulWidget {
   const StatsTrackingPage({super.key});
@@ -13,36 +35,191 @@ class StatsTrackingPage extends StatefulWidget {
 
 class _StatsTrackingPageState extends State<StatsTrackingPage> {
   int _contentTab = 0;
+  bool _isLoading = false;
+
+  final List<String> _gameTypes = ['SaccadeMole', 'EyeGo', 'FruitsOrBoom', 'TailBreaker'];
 
   // 선택한 날짜
-  DateTime _selectedDate = DateTime(2026, 10, 26);
+  DateTime _selectedDate = DateTime.now();
 
-  // 실제로는 DB/서버에서 가져온다고 치고, 예시 데이터(날짜별 점수/정확도)
-  // 날짜 단위로 조회가 가능해야 합니다.
-  final List<_DayResult> _results = [
-    _DayResult(DateTime(2026, 3, 2), score: 33, accuracy: 72),
-    _DayResult(DateTime(2026, 3, 3), score: 44, accuracy: 74),
-    _DayResult(DateTime(2026, 3, 4), score: 64, accuracy: 78),
-    _DayResult(DateTime(2026, 3, 5), score: 59, accuracy: 76),
-    _DayResult(DateTime(2026, 3, 6), score: 75, accuracy: 80),
-    _DayResult(DateTime(2026, 3, 7), score: 85, accuracy: 83),
-    _DayResult(DateTime(2026, 3, 8), score: 88, accuracy: 84),
-  ];
+  // 파이어베이스에서 가져온 이번 주 데이터 보관함
+  List<SessionData> _weeklySessions = [];
 
   final TooltipBehavior _tooltip = TooltipBehavior(
     enable: true,
     canShowMarker: true,
     header: '',
-    format: 'point.x : point.y점',
   );
 
   @override
-  Widget build(BuildContext context) {
-    final selected = _findByDay(_selectedDate);
-    final selectedScore = selected?.score ?? 0;
-    final selectedAccuracy = selected?.accuracy ?? 0;
+  void initState() {
+    super.initState();
+    // 시작할 때 오늘 날짜 기준으로 이번 주 데이터 불러오기
+    _fetchWeeklyData(_selectedDate);
+  }
 
-    final week = _buildWeekPoints(_selectedDate);
+  // 선택한 날짜가 속한 '주(월~일)'의 데이터를 DB에서 가져오는 함수
+  Future<void> _fetchWeeklyData(DateTime date) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    setState(() => _isLoading = true);
+
+    try {
+      final startOfWeek = _startOfWeekMonday(date);
+      final endOfWeek = startOfWeek.add(const Duration(days: 6, hours: 23, minutes: 59, seconds: 59));
+
+      final snap = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('SessionResult')
+          .where('play_date', isGreaterThanOrEqualTo: Timestamp.fromDate(startOfWeek))
+          .where('play_date', isLessThanOrEqualTo: Timestamp.fromDate(endOfWeek))
+          .get();
+
+      if (!mounted) return;
+
+      List<SessionData> fetched = [];
+      for (var doc in snap.docs) {
+        final data = doc.data();
+        final playDate = (data['play_date'] as Timestamp?)?.toDate() ?? DateTime.now();
+        final gameType = data['game_type'] ?? '';
+        final baseAccuracy = (data['base_accuracy'] as num?)?.toDouble() ?? 0.0;
+        final baseRmse = (data['base_rmse'] as num?)?.toDouble() ?? 0.0;
+        final lossOfFixation = (data['loss_of_fixation'] as num?)?.toDouble() ?? 0.0;
+
+        // logs 배열에서 시선 좌표(gazeX, gazeY) 추출
+        List<_XY> gazeLogs = [];
+        if (data['logs'] is List) {
+          for (var log in data['logs']) {
+            final gx = (log['gazeX'] as num?)?.toDouble() ?? 0.0;
+            final gy = (log['gazeY'] as num?)?.toDouble() ?? 0.0;
+            gazeLogs.add(_XY(gx, gy));
+          }
+        }
+
+        fetched.add(SessionData(
+          playDate: playDate,
+          gameType: gameType,
+          baseAccuracy: baseAccuracy,
+          baseRmse: baseRmse,
+          lossOfFixation: lossOfFixation,
+          gazeLogs: gazeLogs,
+        ));
+      }
+
+      setState(() {
+        _weeklySessions = fetched;
+        _isLoading = false;
+      });
+    } catch (e) {
+      debugPrint("주간 통계 데이터 불러오기 에러: $e");
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  // 특정 날짜 & 선택된 게임의 데이터를 반환 (최신 1개 사용)
+  SessionData? _getFilteredDataForDay(DateTime d) {
+    final targetGame = _gameTypes[_contentTab];
+    final targetKey = _dateOnly(d);
+
+    // 해당 날짜, 해당 게임의 기록들 찾기
+    final dayLogs = _weeklySessions.where((s) =>
+    _dateOnly(s.playDate).isAtSameMomentAs(targetKey) && s.gameType == targetGame
+    ).toList();
+
+    if (dayLogs.isEmpty) return null;
+
+    // 가장 나중에 플레이한 데이터 1개 반환
+    dayLogs.sort((a, b) => b.playDate.compareTo(a.playDate));
+    return dayLogs.first;
+  }
+
+  // 주간 그래프 시리즈(Series) 생성 로직 (게임별로 보여주는 지표가 다름)
+  List<CartesianSeries<_WeekPoint, String>> _buildChartSeries() {
+    final start = _startOfWeekMonday(_selectedDate);
+    final days = List.generate(7, (i) => _dateOnly(start.add(Duration(days: i))));
+
+    // x축: 날짜 (ex: 3/2)
+    List<String> xLabels = days.map((d) => '${d.month}/${d.day}').toList();
+
+    // 지표별 데이터 리스트 준비
+    List<_WeekPoint> accuracyData = [];
+    List<_WeekPoint> rmseData = [];
+    List<_WeekPoint> lossData = [];
+
+    for (int i = 0; i < 7; i++) {
+      final session = _getFilteredDataForDay(days[i]);
+      accuracyData.add(_WeekPoint(xLabels[i], session?.baseAccuracy ?? 0));
+      rmseData.add(_WeekPoint(xLabels[i], session?.baseRmse ?? 0));
+      lossData.add(_WeekPoint(xLabels[i], session?.lossOfFixation ?? 0));
+    }
+
+    final String gameType = _gameTypes[_contentTab];
+    List<CartesianSeries<_WeekPoint, String>> seriesList = [];
+
+    // 게임별 지표 할당
+    if (gameType == 'SaccadeMole' || gameType == 'TailBreaker') {
+      seriesList.add(LineSeries<_WeekPoint, String>(
+        name: 'Accuracy',
+        dataSource: accuracyData,
+        xValueMapper: (p, _) => p.label,
+        yValueMapper: (p, _) => p.value,
+        color: const Color(0xFF2F6F7C),
+        width: 3,
+        markerSettings: const MarkerSettings(isVisible: true),
+      ));
+    }
+
+    if (gameType == 'EyeGo' || gameType == 'FruitsOrBoom' || gameType == 'TailBreaker') {
+      seriesList.add(LineSeries<_WeekPoint, String>(
+        name: 'RMSE',
+        dataSource: rmseData,
+        xValueMapper: (p, _) => p.label,
+        yValueMapper: (p, _) => p.value,
+        color: const Color(0xFFF2A359), // 다른 색상으로 구분
+        width: 3,
+        markerSettings: const MarkerSettings(isVisible: true),
+      ));
+    }
+
+    if (gameType == 'TailBreaker') {
+      seriesList.add(LineSeries<_WeekPoint, String>(
+        name: 'Loss of Fixation',
+        dataSource: lossData,
+        xValueMapper: (p, _) => p.label,
+        yValueMapper: (p, _) => p.value,
+        color: const Color(0xFFE66A6A),
+        width: 3,
+        markerSettings: const MarkerSettings(isVisible: true),
+      ));
+    }
+
+    return seriesList;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // 선택한 날짜의 정보 추출 (UI 하단 카드 및 산점도용)
+    final selectedSession = _getFilteredDataForDay(_selectedDate);
+    final String gameType = _gameTypes[_contentTab];
+
+    // 카드에 보여줄 텍스트 (게임별 지표명 다르게)
+    String card1Title = '나의 점수';
+    String card1Value = '0점';
+    String card2Title = '정확도';
+    String card2Value = '0점';
+
+    if (gameType == 'SaccadeMole') {
+      card1Title = 'Accuracy'; card1Value = '${selectedSession?.baseAccuracy.toStringAsFixed(1) ?? 0}';
+      card2Title = '-'; card2Value = '-';
+    } else if (gameType == 'EyeGo' || gameType == 'FruitsOrBoom') {
+      card1Title = 'RMSE'; card1Value = '${selectedSession?.baseRmse.toStringAsFixed(2) ?? 0}';
+      card2Title = '-'; card2Value = '-';
+    } else if (gameType == 'TailBreaker') {
+      card1Title = 'Accuracy'; card1Value = '${selectedSession?.baseAccuracy.toStringAsFixed(1) ?? 0}';
+      card2Title = 'RMSE'; card2Value = '${selectedSession?.baseRmse.toStringAsFixed(2) ?? 0}';
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -50,28 +227,25 @@ class _StatsTrackingPageState extends State<StatsTrackingPage> {
         _TopBar(
           contentTab: _contentTab,
           date: _selectedDate,
-          onTabChanged: (v) => setState(() => _contentTab = v),
+          onTabChanged: (v) {
+            setState(() => _contentTab = v);
+          },
           onPickDate: _pickDate,
         ),
         const SizedBox(height: 12),
 
         const Text(
-          '일별 분석 그래프',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w900,
-            color: Color(0xFF203137),
-          ),
+          '일별 세부 지표 그래프',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF203137)),
         ),
         const SizedBox(height: 10),
 
         _Card(
           child: SizedBox(
             height: 260,
-            child: _WeeklyScoreChart(
-              points: week,
-              tooltip: _tooltip,
-            ),
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _WeeklyScoreChart(seriesList: _buildChartSeries(), tooltip: _tooltip),
           ),
         ),
 
@@ -83,27 +257,17 @@ class _StatsTrackingPageState extends State<StatsTrackingPage> {
             if (twoCols) {
               return Row(
                 children: [
-                  Expanded(
-                    child: _ScoreInfoCard(
-                      title: '나의 점수',
-                      scoreText: '${selectedScore}점',
-                    ),
-                  ),
+                  Expanded(child: _ScoreInfoCard(title: card1Title, scoreText: card1Value)),
                   const SizedBox(width: AppSpacing.gap),
-                  Expanded(
-                    child: _ScoreInfoCard(
-                      title: '정확도\n(다른 지표)',
-                      scoreText: '${selectedAccuracy}점',
-                    ),
-                  ),
+                  Expanded(child: _ScoreInfoCard(title: card2Title, scoreText: card2Value)),
                 ],
               );
             }
             return Column(
               children: [
-                _ScoreInfoCard(title: '나의 점수', scoreText: '${selectedScore}점'),
+                _ScoreInfoCard(title: card1Title, scoreText: card1Value),
                 const SizedBox(height: AppSpacing.gap),
-                _ScoreInfoCard(title: '정확도\n(다른 지표)', scoreText: '${selectedAccuracy}점'),
+                _ScoreInfoCard(title: card2Title, scoreText: card2Value),
               ],
             );
           },
@@ -112,19 +276,15 @@ class _StatsTrackingPageState extends State<StatsTrackingPage> {
         const SizedBox(height: 14),
 
         const Text(
-          '시선 그래프',
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w900,
-            color: Color(0xFF203137),
-          ),
+          '시선 좌표 그래프',
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF203137)),
         ),
         const SizedBox(height: 10),
 
         _Card(
           child: SizedBox(
-            height: 140,
-            child: _GazeChart(points: _buildGazeDummy()),
+            height: 200,
+            child: _GazeChart(points: selectedSession?.gazeLogs ?? []),
           ),
         ),
       ],
@@ -140,49 +300,20 @@ class _StatsTrackingPageState extends State<StatsTrackingPage> {
     );
     if (picked != null) {
       setState(() => _selectedDate = _dateOnly(picked));
+      // 날짜를 바꾸면 해당 주간의 데이터를 다시 불러옴
+      _fetchWeeklyData(_selectedDate);
     }
-  }
-
-  // 선택한 날짜가 포함된 "주(7일)"의 점수 그래프 포인트 생성
-  // 월요일 시작(weekStart = 월요일)
-  List<_WeekPoint> _buildWeekPoints(DateTime selectedDay) {
-    final start = _startOfWeekMonday(selectedDay);
-    final days = List.generate(7, (i) => _dateOnly(start.add(Duration(days: i))));
-
-    return days.map((d) {
-      final r = _findByDay(d);
-      final label = '${d.month}/${d.day}';
-      return _WeekPoint(label, (r?.score ?? 0).toDouble(), isSelected: _sameDay(d, selectedDay));
-    }).toList();
-  }
-
-  _DayResult? _findByDay(DateTime d) {
-    final key = _dateOnly(d);
-    for (final r in _results) {
-      if (_sameDay(r.date, key)) return r;
-    }
-    return null;
   }
 
   DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
-  bool _sameDay(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
-
-  // 월요일 시작 주간
   DateTime _startOfWeekMonday(DateTime d) {
     final k = _dateOnly(d);
     return k.subtract(Duration(days: k.weekday - DateTime.monday));
   }
-
-  List<_XY> _buildGazeDummy() {
-    return List<_XY>.generate(120, (i) {
-      final x = i.toDouble();
-      final y = (i % 20 < 10 ? (i % 10) / 10 : (10 - (i % 10)) / 10) * 2 - 1;
-      return _XY(x, y);
-    });
-  }
 }
+
+// ---------------- UI 컴포넌트들 ---------------- //
 
 class _TopBar extends StatelessWidget {
   final int contentTab;
@@ -211,7 +342,7 @@ class _TopBar extends StatelessWidget {
         Expanded(
           child: _SegmentTabs(
             index: contentTab,
-            labels: const ['콘텐츠 1', '콘텐츠 2', '콘텐츠 3'],
+            labels: const ['SaccadeMole', 'EyeGo', 'FruitsOrBoom', 'TailBreaker'],
             onChanged: onTabChanged,
           ),
         ),
@@ -233,11 +364,7 @@ class _TopBar extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(
                   fmt(date),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF203137),
-                  ),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF203137)),
                 ),
                 const SizedBox(width: 6),
                 const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Color(0xFF5E6F75)),
@@ -265,10 +392,7 @@ class _SegmentTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE9F0F2),
-        borderRadius: BorderRadius.circular(14),
-      ),
+      decoration: BoxDecoration(color: const Color(0xFFE9F0F2), borderRadius: BorderRadius.circular(14)),
       child: Row(
         children: List.generate(labels.length, (i) {
           final selected = i == index;
@@ -312,12 +436,7 @@ class _Card extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.06),
-            blurRadius: 18,
-            spreadRadius: 0,
-            offset: const Offset(0, 8),
-          ),
+          BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 18, offset: const Offset(0, 8)),
         ],
       ),
       child: child,
@@ -329,10 +448,7 @@ class _ScoreInfoCard extends StatelessWidget {
   final String title;
   final String scoreText;
 
-  const _ScoreInfoCard({
-    required this.title,
-    required this.scoreText,
-  });
+  const _ScoreInfoCard({required this.title, required this.scoreText});
 
   @override
   Widget build(BuildContext context) {
@@ -341,29 +457,17 @@ class _ScoreInfoCard extends StatelessWidget {
         height: 110,
         child: Row(
           children: [
-            const SizedBox(width: 22,),
+            const SizedBox(width: 22),
             Expanded(
               flex: 2,
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xFF203137),
-                ),
-              ),
+              child: Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF203137))),
             ),
             const SizedBox(width: 12),
             Expanded(
-              flex:1,
+              flex: 2,
               child: Text(
                 scoreText,
-                style: const TextStyle(
-                  fontSize: 38,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.primary,
-                  height: 1.0,
-                ),
+                style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: AppColors.primary, height: 1.0),
               ),
             )
           ],
@@ -373,15 +477,12 @@ class _ScoreInfoCard extends StatelessWidget {
   }
 }
 
-// 주간 점수 차트 (가로: 7일 날짜 문자열, 세로: 점수)
+// 여러 지표를 한 번에 보여줄 수 있도록 수정된 차트
 class _WeeklyScoreChart extends StatelessWidget {
-  final List<_WeekPoint> points;
+  final List<CartesianSeries<_WeekPoint, String>> seriesList;
   final TooltipBehavior tooltip;
 
-  const _WeeklyScoreChart({
-    required this.points,
-    required this.tooltip,
-  });
+  const _WeeklyScoreChart({required this.seriesList, required this.tooltip});
 
   @override
   Widget build(BuildContext context) {
@@ -389,127 +490,74 @@ class _WeeklyScoreChart extends StatelessWidget {
       margin: EdgeInsets.zero,
       plotAreaBorderWidth: 0,
       tooltipBehavior: tooltip,
+      legend: Legend(isVisible: true, position: LegendPosition.bottom), // 무슨 선인지 알 수 있게
 
       primaryXAxis: CategoryAxis(
         majorTickLines: const MajorTickLines(size: 0),
         axisLine: const AxisLine(width: 0),
-        labelStyle: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-          color: Color(0xFF6B7B80),
-        ),
-        majorGridLines: const MajorGridLines(
-          width: 1,
-          color: Color(0xFFD7E0E4),
-          dashArray: <double>[3, 3], // 세로 점선
-        ),
+        labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF6B7B80)),
+        majorGridLines: const MajorGridLines(width: 1, color: Color(0xFFD7E0E4), dashArray: <double>[3, 3]),
       ),
 
       primaryYAxis: NumericAxis(
-        minimum: 0,
-        maximum: 100,
-        interval: 25,
+        // maximum 속성을 제거해서 데이터에 맞게 유동적으로 늘어나게 둠 (RMSE와 Accuracy 단위가 다르기 때문)
         axisLine: const AxisLine(width: 0),
         majorTickLines: const MajorTickLines(size: 0),
-        labelStyle: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-          color: Color(0xFF6B7B80),
-        ),
-        majorGridLines: const MajorGridLines(
-          width: 1,
-          color: Color(0xFFE6EEF1), // 가로선
-        ),
+        labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF6B7B80)),
+        majorGridLines: const MajorGridLines(width: 1, color: Color(0xFFE6EEF1)),
       ),
 
-      series: <CartesianSeries<_WeekPoint, String>>[
-        AreaSeries<_WeekPoint, String>(
-          dataSource: points,
-          xValueMapper: (_WeekPoint p, _) => p.label,
-          yValueMapper: (_WeekPoint p, _) => p.score,
-          borderColor: const Color(0xFF2F6F7C),
-          borderWidth: 2.5,
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              const Color(0xFF2F6F7C).withOpacity(0.38),
-              const Color(0xFF2F6F7C).withOpacity(0.05),
-            ],
-            stops: const [0.0, 0.85],
-          ),
-          markerSettings: const MarkerSettings(
-            isVisible: true,
-            height: 7,
-            width: 7,
-            borderWidth: 2,
-            borderColor: Color(0xFF2F6F7C),
-            color: Colors.white,
-          ),
-        ),
-      ],
-
-      // 선택한 날짜 포인트를 시각적으로 더 강조하고 싶으면
-      // pointColorMapper 등을 써야 하는데 AreaSeries는 개별 포인트 색 변경이 제한적이라
-      // 현재는 마커로만 통일했습니다.
+      series: seriesList,
     );
   }
 }
 
+// LineSeries에서 ScatterSeries로 변경 (시선 좌표 그대로 찍기)
 class _GazeChart extends StatelessWidget {
   final List<_XY> points;
   const _GazeChart({required this.points});
 
   @override
   Widget build(BuildContext context) {
+    if (points.isEmpty) {
+      return const Center(child: Text("이 날의 시선 기록이 없습니다.", style: TextStyle(color: Colors.grey)));
+    }
+
     return SfCartesianChart(
       margin: EdgeInsets.zero,
       plotAreaBorderWidth: 0,
+      // 산점도이므로 X, Y축 모두 NumericAxis 사용
       primaryXAxis: NumericAxis(
-        isVisible: false,
-        majorGridLines: const MajorGridLines(width: 0),
         axisLine: const AxisLine(width: 0),
+        majorGridLines: const MajorGridLines(width: 1, color: Color(0xFFE6EEF1), dashArray: <double>[3, 3]),
       ),
       primaryYAxis: NumericAxis(
-        minimum: -1.2,
-        maximum: 1.2,
-        interval: 0.5,
         axisLine: const AxisLine(width: 0),
-        majorTickLines: const MajorTickLines(size: 0),
-        labelStyle: const TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-          color: Color(0xFF6B7B80),
-        ),
         majorGridLines: const MajorGridLines(width: 1, color: Color(0xFFE6EEF1)),
       ),
       series: <CartesianSeries<_XY, double>>[
-        LineSeries<_XY, double>(
+        ScatterSeries<_XY, double>(
           dataSource: points,
           xValueMapper: (_XY p, _) => p.x,
           yValueMapper: (_XY p, _) => p.y,
-          width: 2,
           color: const Color(0xFF6F7BFF),
+          markerSettings: const MarkerSettings(
+            height: 6,
+            width: 6,
+            shape: DataMarkerType.circle,
+          ),
         ),
       ],
     );
   }
 }
 
-class _DayResult {
-  final DateTime date;
-  final int score;
-  final int accuracy;
-
-  const _DayResult(this.date, {required this.score, required this.accuracy});
-}
+// ---------------- 헬퍼 클래스 ---------------- //
 
 class _WeekPoint {
-  final String label; // "3/2" 같은 문자열
-  final double score;
-  final bool isSelected;
-
-  const _WeekPoint(this.label, this.score, {required this.isSelected});
+  final String label;
+  final double value;
+  const _WeekPoint(this.label, this.value);
 }
 
 class _XY {

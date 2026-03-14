@@ -7,8 +7,8 @@ class ScoreGraphCardSf extends StatelessWidget {
   final String title;
   final double myAvg;   // 0~100
   final double peerAvg; // 0~100
-  final int score;
-  final int maxScore;
+  final double score;
+  final double maxScore;
   final VoidCallback? onTap;
 
   const ScoreGraphCardSf({
@@ -88,7 +88,7 @@ class ScoreGraphCardSf extends StatelessWidget {
                   flex: 6,
                   child: Padding(
                     padding: const EdgeInsets.only(right: 10),
-                    child: _SfMiniBarChart(data: data),
+                    child: _SfMiniBarChart(data: data, maxScore: maxScore),
                   ),
                 ),
                 Expanded(
@@ -106,7 +106,9 @@ class ScoreGraphCardSf extends StatelessWidget {
 
 class _SfMiniBarChart extends StatelessWidget {
   final List<_BarPoint> data;
-  const _SfMiniBarChart({required this.data});
+  final double maxScore;
+
+  const _SfMiniBarChart({required this.data, required this.maxScore});
 
   @override
   Widget build(BuildContext context) {
@@ -125,8 +127,8 @@ class _SfMiniBarChart extends StatelessWidget {
 
       primaryYAxis: NumericAxis(
         minimum: 0,
-        maximum: 100,
-        interval: 25,
+        maximum: maxScore,
+        interval: maxScore / 4,
         opposedPosition: true, // 숫자 라벨 위쪽 느낌
         axisLine: const AxisLine(width: 0),
         majorTickLines: const MajorTickLines(size: 0),
@@ -147,7 +149,7 @@ class _SfMiniBarChart extends StatelessWidget {
         BarSeries<_BarPoint, String>(
           dataSource: data,
           xValueMapper: (_BarPoint p, _) => p.label, // 카테고리
-          yValueMapper: (_BarPoint p, _) => p.value.clamp(0, 100), // 숫자
+          yValueMapper: (_BarPoint p, _) => p.value.clamp(0, maxScore), // 숫자
           pointColorMapper: (_BarPoint p, _) => p.color,
           borderRadius: const BorderRadius.all(Radius.circular(5)),
           width: 0.32,
@@ -184,9 +186,14 @@ class _LegendDot extends StatelessWidget {
 }
 
 class _ScoreBlock extends StatelessWidget {
-  final int score;
-  final int maxScore;
+  final double score;
+  final double maxScore;
   const _ScoreBlock({required this.score, required this.maxScore});
+
+  String _formatNumber(double val) {
+    if (maxScore <= 1.0) return val.toStringAsFixed(2);
+    return val.toInt().toString();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -211,7 +218,7 @@ class _ScoreBlock extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
-                '/$maxScore',
+                '/${_formatNumber(maxScore)}',
                 style: const TextStyle(
                   fontWeight: FontWeight.w900,
                   fontSize: 18,

@@ -19,7 +19,7 @@ class RankingPage extends StatefulWidget {
 }
 
 class _RankingPageState extends State<RankingPage> {
-  RankingTab _tab = RankingTab.tracking;
+  RankingTab _tab = RankingTab.saccadeMole;
   bool _statsExpanded = false;
   StatsTab _statsTab = StatsTab.all;
 
@@ -83,28 +83,18 @@ class _RankingTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
       decoration: BoxDecoration(
         color: const Color(0xFFE9F0F2),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
-          _TabChip(
-            label: '추적',
-            selected: tab == RankingTab.tracking,
-            onTap: () => onChanged(RankingTab.tracking),
-          ),
-          _TabChip(
-            label: '도약',
-            selected: tab == RankingTab.jump,
-            onTap: () => onChanged(RankingTab.jump),
-          ),
-          _TabChip(
-            label: '주시',
-            selected: tab == RankingTab.fixation,
-            onTap: () => onChanged(RankingTab.fixation),
-          ),
+          _TabChip(label: 'Saccade\nMole', selected: tab == RankingTab.saccadeMole, onTap: () => onChanged(RankingTab.saccadeMole)),
+          _TabChip(label: 'EyeGo', selected: tab == RankingTab.eyeGo, onTap: () => onChanged(RankingTab.eyeGo)),
+          _TabChip(label: 'Fruits\nOrBoom', selected: tab == RankingTab.fruitsOrBoom, onTap: () => onChanged(RankingTab.fruitsOrBoom)),
+          _TabChip(label: 'Tail\nBreaker', selected: tab == RankingTab.tailBreaker, onTap: () => onChanged(RankingTab.tailBreaker)),
+          _TabChip(label: 'I-Rhythm', selected: tab == RankingTab.iRhythm, onTap: () => onChanged(RankingTab.iRhythm)),
         ],
       ),
     );
@@ -139,9 +129,10 @@ class _TabChip extends StatelessWidget {
             label,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 11,
               fontWeight: FontWeight.w900,
               color: selected ? const Color(0xFF203137) : const Color(0xFF6B7B80),
+              height: 1.2,
             ),
           ),
         ),
