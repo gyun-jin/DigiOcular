@@ -155,7 +155,7 @@ class _TestPageState extends State<TestPage> {
             ),
             const SizedBox(height: 4),
             const Text(
-              "이름",
+              "DigiOcular",
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
@@ -180,7 +180,7 @@ class _TestPageState extends State<TestPage> {
                   child: Text(
                     "1. 촬영 시 카메라를 보고, 정면을 바라봐 주세요.\n"
                         "2. 틀에 맞게 휴대폰과 얼굴의 거리를 조절해 주세요.\n"
-                        "3. 그다음 눈을 감지 알고 사진 촬영 버튼을 눌러 주세요.\n"
+                        "3. 그다음 눈을 감지 말고 사진 촬영 버튼을 눌러 주세요.\n"
                         "4. 측정하는 동안, 화면 중앙에 있는 점을 바라보세요.\n"
                         "5. 사위 측정의 경우, 눈을 가릴 수 있는 어두운 색의 도구를 준비해 주세요.\n",
                     style: TextStyle(fontSize: 12, height: 1.6),
