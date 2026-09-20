@@ -275,6 +275,10 @@ public class MainActivity extends FlutterActivity {
             // 그래프용 pos(기존 유지)
             double posRight = -1.0;
             double posLeft = -1.0;
+            double rightIrisX = Double.NaN;
+            double rightIrisY = Double.NaN;
+            double leftIrisX = Double.NaN;
+            double leftIrisY = Double.NaN;
 
             double irisWidthR = -1.0;
             double eyeWidthR = -1.0;
@@ -289,14 +293,38 @@ public class MainActivity extends FlutterActivity {
                 double r1pos = getDistance(landmarks, RIGHT_EYE_INNER, RIGHT_IRIS_CENTER, imgWidth, imgHeight);
                 eyeWidthR = getDistance(landmarks, RIGHT_EYE_INNER, RIGHT_EYE_OUTER, imgWidth, imgHeight);
                 irisWidthR = getDistance(landmarks, RIGHT_IRIS_RIGHT, RIGHT_IRIS_LEFT, imgWidth, imgHeight);
-                if (eyeWidthR > 0) posRight = r1pos / eyeWidthR;
+                if (eyeWidthR > 0) {
+                    posRight = r1pos / eyeWidthR;
+                    double[] rightIris = normalizeIrisPosition(
+                            landmarks,
+                            RIGHT_EYE_INNER,
+                            RIGHT_EYE_OUTER,
+                            RIGHT_IRIS_CENTER,
+                            imgWidth,
+                            imgHeight
+                    );
+                    rightIrisX = rightIris[0];
+                    rightIrisY = rightIris[1];
+                }
             }
 
             if (isLeftVisible) {
                 double l1pos = getDistance(landmarks, LEFT_EYE_INNER, LEFT_IRIS_CENTER, imgWidth, imgHeight);
                 eyeWidthL = getDistance(landmarks, LEFT_EYE_INNER, LEFT_EYE_OUTER, imgWidth, imgHeight);
                 irisWidthL = getDistance(landmarks, LEFT_IRIS_RIGHT, LEFT_IRIS_LEFT, imgWidth, imgHeight);
-                if (eyeWidthL > 0) posLeft = l1pos / eyeWidthL;
+                if (eyeWidthL > 0) {
+                    posLeft = l1pos / eyeWidthL;
+                    double[] leftIris = normalizeIrisPosition(
+                            landmarks,
+                            LEFT_EYE_INNER,
+                            LEFT_EYE_OUTER,
+                            LEFT_IRIS_CENTER,
+                            imgWidth,
+                            imgHeight
+                    );
+                    leftIrisX = leftIris[0];
+                    leftIrisY = leftIris[1];
+                }
             }
 
 
@@ -317,7 +345,7 @@ public class MainActivity extends FlutterActivity {
 
             // 10초 기준 구간
             boolean isRedPhase = (timeSec >= 0.0 && timeSec < 5.0);
-            boolean isGreenPhase = (timeSec >= 5.0 && timeSec < 10.0);
+            boolean isGreenPhase = (timeSec >= 10.0);
 
             // 빨강 구간: S 누적 (중앙값)
             if (isValidS && isRedPhase) {
@@ -349,9 +377,15 @@ public class MainActivity extends FlutterActivity {
                 frameData.put("time", timeMs);
                 frameData.put("posRight", posRight);
                 frameData.put("posLeft", posLeft);
+                if (!Double.isNaN(rightIrisX)) frameData.put("rightIrisX", rightIrisX);
+                if (!Double.isNaN(rightIrisY)) frameData.put("rightIrisY", rightIrisY);
+                if (!Double.isNaN(leftIrisX)) frameData.put("leftIrisX", leftIrisX);
+                if (!Double.isNaN(leftIrisY)) frameData.put("leftIrisY", leftIrisY);
 
                 frameData.put("sRight", sRight);
                 frameData.put("sLeft", sLeft);
+                frameData.put("rRight", sRight);
+                frameData.put("rLeft", sLeft);
                 frameData.put("S", S);
 
                 frameData.put("isRightVisible", isRightVisible);
@@ -464,6 +498,44 @@ public class MainActivity extends FlutterActivity {
         double x2 = p2.x() * width;
         double y2 = p2.y() * height;
         return Math.sqrt(Math.pow(x2 - x1, 2) + Math.pow(y2 - y1, 2));
+    }
+
+    private double[] normalizeIrisPosition(
+            List<NormalizedLandmark> landmarks,
+            int innerIdx,
+            int outerIdx,
+            int irisIdx,
+            int width,
+            int height
+    ) {
+        NormalizedLandmark inner = landmarks.get(innerIdx);
+        NormalizedLandmark outer = landmarks.get(outerIdx);
+        NormalizedLandmark iris = landmarks.get(irisIdx);
+
+        double innerX = inner.x() * width;
+        double innerY = inner.y() * height;
+        double outerX = outer.x() * width;
+        double outerY = outer.y() * height;
+        double irisX = iris.x() * width;
+        double irisY = iris.y() * height;
+
+        double axisX = outerX - innerX;
+        double axisY = outerY - innerY;
+        double eyeWidth = Math.sqrt(axisX * axisX + axisY * axisY);
+
+        if (eyeWidth <= 0) {
+            return new double[]{Double.NaN, Double.NaN};
+        }
+
+        double unitX = axisX / eyeWidth;
+        double unitY = axisY / eyeWidth;
+        double irisDx = irisX - innerX;
+        double irisDy = irisY - innerY;
+
+        double normalizedX = (irisDx * unitX + irisDy * unitY) / eyeWidth;
+        double normalizedY = (irisDx * -unitY + irisDy * unitX) / eyeWidth;
+
+        return new double[]{normalizedX, normalizedY};
     }
 
     private int clampInt(int v, int min, int max) {
