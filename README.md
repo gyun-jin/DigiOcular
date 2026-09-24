@@ -1,20 +1,108 @@
-# 커밋 메시지 규칙
-- 커밋 메시지는 " [브랜치 명] type : 내용 "   으로 작성합니다.
-- type 은 아래 표를 참고해서 적절한 타입을 선택해주세요.
-- 내용은 어떻게 했는지 적는 것 보단 어떤 것을 왜 했는지 위주로 써주세요.
-    -  ex) ~ 위젯 left margin 값 10px 수정 X -> sizeBox 추가에 따른 left margin 값 수정
-    -  ex) 데이터 type int -> String 변경 -> ~ controller 데이터 형식 변경에 따른 데이터 타입 수정
+# DigiOcular
 
-| 타입       | 설명                                                                              |
-|----------|-----------------------------------------------------------------------------------|
-| feat     | 새로운 기능 추가                                                                 |
-| fix      | 버그 수정 또는 typo                                                              |
-| refactor | 리팩토링                                                                         |
-| ui       | css 등 사용자 ui 디자인 변경                                                     |
-| comment  | 필요한 주석 추가 및 변경                                                         |
-| style    | 코드 포맷팅, 세미콜론 누락, 코드 변경이 없는 경우                                 |
-| test     | 테스트(테스트 코드 추가, 수정, 삭제, 비즈니스 로직에 변경이 없는 경우)            |
-| chore    | 위에 걸리지 않는 기타 변경사항(빌드 스크립트 수정, assets image, 패키지 매니저 등)|
-| init     | 프로젝트 초기 생성                                                               |
-| rename   | 파일 혹은 폴더명 수정하거나 옮기는 경우                                           |
-| remove   | 파일을 삭제하는 작업만 수행하는 경우                                              |
+## 📌 Project Overview
+
+DigiOcular는 시기능 검사와 Vision Therapy 기능을 제공하는 Flutter 기반 애플리케이션입니다.  
+사용자는 앱을 통해 사시·사위 관련 검사를 진행하고, 검사 결과와 훈련 기록을 확인할 수 있습니다.
+
+## 🧐 Background
+
+기존 시기능 검사와 훈련은 병원이나 전문 장비 중심으로 이루어지는 경우가 많아, 사용자가 일상에서 접근하기 어렵다는 한계가 있습니다.  
+DigiOcular는 모바일·웹 환경에서 시기능 검사와 훈련 기록 관리를 제공하여 사용자의 접근성을 높이는 것을 목표로 합니다.
+
+## ✨ Features
+
+- Firebase Authentication 기반 로그인 / 회원가입
+- 사시 검사 및 결과 확인
+- 사위 검사 및 결과 확인
+- Vision Therapy 게임 기능
+- 날짜별 플레이 기록 조회
+- 게임별 통계 확인
+- 랭킹 조회
+- 사용자 검사 결과 및 플레이 기록 저장
+
+## 🛠 Tech Stack
+
+### Frontend / App
+
+- Flutter
+- Dart
+
+### Backend / Database
+
+- Firebase Authentication
+- Cloud Firestore
+- Firebase Storage
+
+### Libraries
+
+- camera
+- permission_handler
+- syncfusion_flutter_charts
+
+### Platform
+
+- Android
+- iOS
+- Web
+
+## 📱 Screenshots
+
+| Home | Test | Stats |
+|---|---|---|
+| 이미지 | 이미지 | 이미지 |
+
+## 📂 Project Structure
+
+```text
+lib
+├── core
+│   └── auth
+├── features
+│   ├── auth
+│   ├── common
+│   ├── home
+│   ├── ranking
+│   ├── stats
+│   └── test
+├── theme
+├── firebase_options.dart
+└── main.dart
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+- Flutter SDK
+- Dart SDK
+- Firebase project
+
+### Installation
+
+```bash
+git clone https://github.com/gyun-jin/DigiOcular.git
+cd DigiOcular
+flutter pub get
+
+## 📝 Convention
+
+### Commit Message
+
+```text
+[브랜치 명] type : 내용
+```
+
+| Type | Description |
+|---|---|
+| feat | 새로운 기능 추가 |
+| fix | 버그 수정 또는 typo |
+| refactor | 리팩토링 |
+| ui | UI 디자인 변경 |
+| comment | 주석 추가 및 변경 |
+| style | 코드 포맷팅 |
+| test | 테스트 코드 |
+| chore | 기타 변경사항 |
+| init | 프로젝트 초기 생성 |
+| rename | 파일 혹은 폴더명 수정 |
+| remove | 파일 삭제 |
+
